@@ -13,7 +13,7 @@ HEAP = ./build/memory/kheap_creation.o ./build/memory/heap_creation.o ./build/me
 
 PAGING = ./build/memory/paging.o ./build/memory/paging.asm.o
 
-NET_DRIVERS = ./build/net/drivers/rtl8139.o
+NET_DRIVERS = ./build/net/drivers/rtl8139.o ./build/net/drivers/e1000.o
 NET = ./build/net/net.o ./build/net/ethernet/ethernet.o ./build/net/ethernet/arp/arp.o $(NET_DRIVERS)
 
 GPU_DRIVERS = ./build/video/drivers/virtio_gpu/virtio_gpu.o ./build/video/drivers/bochs_vbe/bochs_vbe.o
@@ -41,6 +41,8 @@ all: ./bin/boot.bin ./bin/kernel.bin
 	sudo mount -t vfat ./bin/os.bin /mnt/d
 	# Copy a file over
 	sudo cp ./config.con /mnt/d
+	# ip delle schede di rete, letto all'avvio da init_scheda_rete()
+	sudo cp ./net.con /mnt/d
 	sudo umount /mnt/d
 ./bin/kernel.bin: $(FILES)
 	i686-elf-ld -g -relocatable $(FILES) -o ./build/kernelfull.o
@@ -245,6 +247,9 @@ iso: ./bin/os.bin
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/net/drivers/rtl8139.c -o ./build/net/drivers/rtl8139.o
 
 
+./build/net/drivers/e1000.o: ./src/utilities/net/drivers/e1000.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/net/drivers/e1000.c -o ./build/net/drivers/e1000.o
+
 # ==== GPU ====
 ./build/video/drivers/gpu.o: ./src/utilities/video/drivers/gpu.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/drivers/gpu.c -o ./build/video/drivers/gpu.o
@@ -287,11 +292,18 @@ run:
 		-hda ./bin/os.bin \
 		-rtc base=localtime \
 		-netdev user,id=n1 \
+		-netdev user,id=n2,net=10.0.3.0/24 \
 		-device rtl8139,netdev=n1 \
-		-object filter-dump,id=f1,netdev=n1,file=packets.pcap \
+		-device e1000,netdev=n2 \
+		-object filter-dump,id=f1,netdev=n1,file=rtl8139.pcap \
+		-object filter-dump,id=f2,netdev=n2,file=e1000.pcap \
 		-vga std \
 		-device virtio-gpu-pci\
 		-d guest_errors,unimp
+
+wireshark:
+	"/mnt/c/Program Files/Wireshark/Wireshark.exe" "$$(wslpath -w $(CURDIR)/rtl8139.pcap)" &
+	"/mnt/c/Program Files/Wireshark/Wireshark.exe" "$$(wslpath -w $(CURDIR)/e1000.pcap)" &
 
 
 generate_int: ./src/utilities/idt/body_int/syscalls/generate_base_syscall.py

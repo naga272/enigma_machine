@@ -4,4 +4,3 @@ tmp/
 *.o
 *.iso
 *.pcap
-net.con
