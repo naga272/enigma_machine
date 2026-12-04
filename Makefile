@@ -1,5 +1,5 @@
 # ./build/book/book.o
-UTILITIES = ./build/stdlib/stdlib.o ./build/string/string.o ./build/shell/command.o ./build/video/video.o ./build/video/kprintf.o ./build/atomic/atomic.o ./build/conversion/conversion.o ./build/patricia_tree/patricia_tree.o
+UTILITIES = ./build/stdlib/stdlib.o ./build/string/string.o ./build/shell/command.o ./build/video/video.o ./build/video/kprintf.o ./build/atomic/atomic.o ./build/conversion/conversion.o ./build/patricia_tree/patricia_tree.o ./build/dict/dict.o
 
 SETUP = ./build/setup/setup.o ./build/markov/markov.o
 
@@ -162,6 +162,9 @@ iso: ./bin/os.bin
 ./build/patricia_tree/patricia_tree.o: ./src/utilities/patricia_tree/patricia_tree.c
 	i686-elf-gcc $(INCLUDES) -I./src/stdlib $(FLAGS) -std=gnu99 -c ./src/utilities/patricia_tree/patricia_tree.c -o ./build/patricia_tree/patricia_tree.o
 
+
+./build/dict/dict.o: ./src/utilities/dict/dict.c
+	i686-elf-gcc $(INCLUDES) -I./src/stdlib $(FLAGS) -std=gnu99 -c ./src/utilities/dict/dict.c -o ./build/dict/dict.o
 
 ####
 
