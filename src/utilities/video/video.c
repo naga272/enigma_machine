@@ -16,9 +16,7 @@ MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("gestione schermo con vga controller");
 
 
-extern void set_message_x_panic(uchar* msg);
-
-
+extern void* memmove(void *dest, const void *src, u32 n);
 extern uchar core_enigma(uchar);
 extern KB_FLAGS f_t;
 
@@ -31,13 +29,71 @@ u8 is_ended_setup = 0;
 book_t* book_shell = NULL;
 
 
+// default colore dei caratteri del terminale (in futuro potrebbe cambiare il colore in base alle situazioni)
+uchar actual_color_terminal = VERDE_CHIARO;
+volatile u16 terminal_row    = 0;  // tiene traccia a quale riga del monitor sto scrivendo (max value VGA_HEIGHT)
+volatile u16 terminal_col    = 0;  // tiene traccia della colonna del monitor da dove sto scrivendo (max value VGA_WIDTH)
+u16* video_mem               = 0;
+u8 panic_init = 0;
+
+
+static uchar* panic_face = (uchar*) "\n\
+\t\t\tOh no! Critical error!\n\
+         ________________________________\n\
+        (                                (\n\
+      :(                                  ):(\n\
+    :(                                      ):(\n\
+  :(            XXXX         XXXX             ):(\n\
+:(              XXXX         XXXX              ):(\n\
+:(                                              ):(\n\
+:(                                              ):(\n\
+:(                                              ):(\n\
+  :(            -----------------             ):(\n\
+    :(                                      ):(\n\
+      :(                                 ):(\n\
+        :(_______________________________(\n\
+        \n\
+";
+
+
+static uchar giorni_settimana[8][4] = {
+    /* A quanto pare l'rtc ha un suo modo di tenere la conta dei giorni:
+        sunday = 1
+        monday = 2
+        tuesday = 3
+        wednesday = 4
+        etc ...
+    */
+    "",
+    "SUN",
+    "MON",
+    "TUE",
+    "WED",
+    "THU",
+    "FRI",
+    "SAT",
+};
+
+
+// struct che contiene .sec, .min, .ore, .giorno, mese, anno
+struct tempo_t t;
+/*
+formattazione orario in prima riga
+"ddd:MM:yyyy hh:mm:ss"
+*/
+
+uchar time_formatted[22];
+// usato in modo provvisorio per aggiornare il timer
+// (finche non capisco il problema in IRQ#8)
+
+
 O3 void enable_cursor(u8 start_cursor, u8 end_cursor)
 {
 	outb(0x3d4, 0x0a);
-	outb(0x3d5, (insw((char) 0x3d5) & 0xc0) | start_cursor);
+    outb(0x3d5, (insb(0x3d5) & 0xc0) | start_cursor);
 
 	outb(0x3d4, 0x08);
-	outb(0x3d5, (insw((char) 0x3d5) & 0xe0) | end_cursor);
+    outb(0x3d5, (insb(0x3d5) & 0xe0) | end_cursor);
 }
 
 
@@ -112,11 +168,28 @@ O3 ainline void go_start_line()
 }
 
 
+O3 ainline void scroll_up()
+{
+    // la riga 0 e' dell'orologio: le righe 2..24 salgono di una
+    memmove(
+        video_mem + VGA_WIDTH,
+        video_mem + 2 * VGA_WIDTH,
+        (VGA_ROWS - 2) * VGA_WIDTH * sizeof(u16)
+    );
+
+    // l'ultima riga si svuota
+    for (u32 x = 0; x < VGA_WIDTH; x++)
+        terminal_put_char(x, VGA_ROWS - 1, ' ', actual_color_terminal);
+}
+
+
 O3 ainline void write_new_line()
 {
     terminal_row++;
-    if (terminal_row >= VGA_HEIGHT)
-        terminal_initialize(actual_color_terminal);
+    if (terminal_row >= VGA_ROWS) {
+        scroll_up();
+        terminal_row = VGA_ROWS - 1;
+    }
 
     go_start_line();
 }
@@ -124,10 +197,11 @@ O3 ainline void write_new_line()
 
 O3 ainline void write_tab(uchar c, char colour)
 {
-    for (u8 i = 0; i != NUM_SPACE_TAB; i++)
+    u8 num_spaces_x_tab = NUM_SPACE_TAB - terminal_col % NUM_SPACE_TAB;
+    for (u8 i = 0; i != num_spaces_x_tab; i++)
         terminal_put_char(terminal_col + i, terminal_row, ' ', colour);            
 
-    terminal_col += NUM_SPACE_TAB;
+    terminal_col += num_spaces_x_tab;
 }
 
 
@@ -438,9 +512,6 @@ O3 ainline void start_encryption()
 }
 
 
-void gestisci_char_to_write(uchar tmp_char_container);
-
-
 void display_new_page(page_t* page)
 {
     for (size_t idx = 0; idx < VGA_WIDTH * VGA_HEIGHT; idx++)
@@ -450,16 +521,18 @@ void display_new_page(page_t* page)
 
 O3 ainline void create_new_page()
 {
+    // un puntatore in piu' per la nuova pagina
     book_shell->pages = krealloc(
         book_shell->pages,
-        book_shell->tot_num_page * sizeof(page_t*) - 1,
-        book_shell->tot_num_page * sizeof(page_t*)
+        book_shell->tot_num_page * sizeof(page_t*),
+        (book_shell->tot_num_page + 1) * sizeof(page_t*)
     );
 
     if (!book_shell->pages)
         set_message_x_panic((uchar*) "error realloc create_new_page\n");
 
     book_shell->pages[book_shell->tot_num_page] = kcalloc(sizeof(page_t));
+    book_shell->tot_num_page++;
 }
 
 
@@ -505,7 +578,7 @@ void gestisci_char_to_write(uchar tmp_char_container)
 {
     check_status_kb_flags_t();
 
-    if (!tmp_char_container || (tmp_char_container >= '0' && tmp_char_container <= '4'))
+    if (!tmp_char_container)
         return;
 
     if (CHAR_BACKSPACE(tmp_char_container)) {

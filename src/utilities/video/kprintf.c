@@ -1,5 +1,6 @@
 #include "utilities/video/kprintf.h"
 #include "utilities/memory/heap/malloc.h"
+#include "utilities/string/string.h"
 #include <stdarg.h>
 
 
@@ -61,7 +62,17 @@ O3 ainline void gestisci_segnaposto(char segnaposto, va_list* args_list, i32* le
             return;
         }
         case 'i': {
-            // caso stampa integer
+            char buf[12];
+            print((uchar*) itoa(va_arg(*args_list, i32), buf));
+            return;
+        }
+        case 'd': {
+            char buf[12];
+            print((uchar*) itoa(va_arg(*args_list, i32), buf));
+            return;
+        }
+        case 'x': {
+            // caso stampa integer in hex
             i32 integer = va_arg(*args_list, i32);
             if (integer == 0) {
                 print((uchar*) "0");

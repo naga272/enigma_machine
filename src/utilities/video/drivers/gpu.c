@@ -1,5 +1,6 @@
 #include "utilities/video/drivers/gpu.h"
 #include "utilities/video/drivers/virtio_gpu/virtio_gpu.h"
+#include "utilities/video/drivers/bochs_vbe/bochs_vbe.h"
 #include "utilities/video/kprintf.h"
 
 
@@ -12,28 +13,25 @@ extern pci_dev_list_t* gpus;
 extern void print_hex(size_t);
 
 
-#define IS_VIRTIO_GPU_CHIP(gpuc) (gpuc->vendor == 0x1AF4 && gpuc->device == 0x1050)
-
-
 O3 ainline void init_gpus_driver(struct pci_device* gpuc)
 {
-    kprintf(
-        "vendor: %p; device: %p; class_code: %p;",
-        gpuc->vendor,
-        gpuc->device,
-        gpuc->class_code
-    );
-
-    if (IS_VIRTIO_GPU_CHIP(gpuc))
+    if (IS_VIRTIO_GPU_CHIP(gpuc)) {
         init_virtio(gpuc);
+        goto out;
+    }
+    
+    if (IS_BOCHS_VBE(gpuc)) {
+        init_bochs_vbe(gpuc);
+        goto out;
+    }
 
+out:
     return;
 }
 
 
 O3 void init_gpu()
 {
-    print_hex(gpus->tot_num_device);
     for (size_t idx = 0; idx != gpus->tot_num_device; idx++)
         init_gpus_driver(&gpus->dev[idx]);
 

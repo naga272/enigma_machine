@@ -16,7 +16,7 @@ PAGING = ./build/memory/paging.o ./build/memory/paging.asm.o
 NET_DRIVERS = ./build/net/drivers/rtl8139.o
 NET = ./build/net/net.o ./build/net/ethernet/ethernet.o ./build/net/ethernet/arp/arp.o $(NET_DRIVERS)
 
-GPU_DRIVERS = ./build/video/drivers/virtio_gpu/virtio_gpu.o
+GPU_DRIVERS = ./build/video/drivers/virtio_gpu/virtio_gpu.o ./build/video/drivers/bochs_vbe/bochs_vbe.o
 GPU = ./build/video/drivers/gpu.o $(GPU_DRIVERS)
 
 PCI = ./build/pci/pci.o $(NET) $(GPU)
@@ -254,6 +254,9 @@ iso: ./bin/os.bin
 
 ./build/video/drivers/virtio_gpu/virtio_gpu.o: ./src/utilities/video/drivers/virtio_gpu/virtio_gpu.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/drivers/virtio_gpu/virtio_gpu.c -o ./build/video/drivers/virtio_gpu/virtio_gpu.o
+
+./build/video/drivers/bochs_vbe/bochs_vbe.o: ./src/utilities/video/drivers/bochs_vbe/bochs_vbe.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/drivers/bochs_vbe/bochs_vbe.c -o ./build/video/drivers/bochs_vbe/bochs_vbe.o
 
 
 # ==== Markov ====
