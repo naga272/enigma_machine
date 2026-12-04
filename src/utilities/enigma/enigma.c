@@ -1,6 +1,5 @@
 #include "config.h"
 
-#define ENIGMA_SET  // rende possibile la dichiarazione di variabili di enigma/enigma.h
 #include "utilities/enigma/enigma.h"
 #include "utilities/stdlib/stdlib.h"
 #include "utilities/string/string.h"
@@ -9,6 +8,60 @@
 MODULE_LICENSE("GPL-3.0");
 MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("modulo per la crittografia di caratteri seguendo la logica della macchina enigma");
+
+
+const uchar plugboard[LENPLUGBOARD][2] = {
+    {'A', 'Z'}, {'Z', 'A'},
+    {'B', 'Y'}, {'Y', 'B'},
+    {'C', 'X'}, {'X', 'C'},
+    {'D', 'W'}, {'W', 'D'},
+    {'E', 'V'}, {'V', 'E'},
+    {'F', 'U'}, {'U', 'F'},
+    {'G', 'T'}, {'T', 'G'},
+    {'H', 'S'}, {'S', 'H'},
+    {'I', 'R'}, {'R', 'I'},
+    {'J', 'Q'}, {'Q', 'J'}
+};
+
+
+/*
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ\0"    // alfabeto standard
+    "JEKMFLGDQVZNTOWYHXUSPAIBRC\0",   // rotore 1
+    "AJDKSIRUXBLHWTMCQGZNPYFVOE\0",   // rotore 2
+    "BDFHJLCPRTXVZNYEIWGAKMUSQO\0"    // rotore 3
+*/
+uchar alfabeto[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+// questi contatori consentono di capire quando il riflettore num. 2 e num. 3 devono girare 
+// (a ogni giro completo del primo, gira il secondo, etc..)
+
+u8 
+    count_rotore1 = 0, 
+    count_rotore2 = 0;
+
+
+uchar *rotore1 = (uchar*) "EKMFLGDQVZNTOWYHXUSPAIBRCJ";
+uchar *rotore2 = (uchar*) "AJDKSIRUXBLHWTMCQGZNPYFVOE";
+uchar *rotore3 = (uchar*) "BDFHJLCPRTXVZNYEIWGAKMUSQO";
+
+uchar riflettore[LENRIFLETTORE][2] = {
+    {'A', 'Y'}, {'Y', 'A'},
+    {'B', 'R'}, {'R', 'B'},
+    {'C', 'U'}, {'U', 'C'},
+    {'D', 'H'}, {'H', 'D'},
+    {'E', 'Q'}, {'Q', 'E'},
+    {'F', 'S'}, {'S', 'F'},
+    {'G', 'L'}, {'L', 'G'},
+    {'I', 'P'}, {'P', 'I'},
+    {'J', 'X'}, {'X', 'J'},
+    {'K', 'N'}, {'N', 'K'},
+    {'M', 'O'}, {'O', 'M'},
+    {'T', 'Z'}, {'Z', 'T'},
+    {'V', 'W'}, {'W', 'V'},
+};
+
+
+uchar container; // contenitore carattere premuto da tastiera 
 
 
 O3 ainline const uchar m_plugboard(const uchar c)
