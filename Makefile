@@ -15,8 +15,9 @@ PAGING = ./build/memory/paging.o ./build/memory/paging.asm.o
 
 NET_DRIVERS = ./build/net/drivers/rtl8139.o ./build/net/drivers/e1000.o
 LINK_LAYER = ./build/net/ethernet/ethernet.o ./build/net/ethernet/arp/arp.o
+INTERNET_LAYER = ./build/net/internet/internet.o ./build/net/internet/icmp/icmp.o 
 
-NET = $(NET_DRIVERS) ./build/net/net.o $(LINK_LAYER)
+NET = $(NET_DRIVERS) ./build/net/net.o $(LINK_LAYER) $(INTERNET_LAYER)
 
 GPU_DRIVERS = ./build/video/drivers/virtio_gpu/virtio_gpu.o ./build/video/drivers/bochs_vbe/bochs_vbe.o
 GPU = ./build/video/drivers/gpu.o $(GPU_DRIVERS)
@@ -243,6 +244,13 @@ iso: ./bin/os.bin
 
 ./build/net/ethernet/arp/arp.o: ./src/utilities/net/ethernet/arp/arp.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/net/ethernet/arp/arp.c -o ./build/net/ethernet/arp/arp.o
+
+./build/net/internet/internet.o: ./src/utilities/net/internet/internet.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/net/internet/internet.c -o ./build/net/internet/internet.o
+
+./build/net/internet/icmp/icmp.o: ./src/utilities/net/internet/icmp/icmp.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/net/internet/icmp/icmp.c -o ./build/net/internet/icmp/icmp.o
+
 
 # ==== NET DRIVER ====
 ./build/net/drivers/rtl8139.o: ./src/utilities/net/drivers/rtl8139.c

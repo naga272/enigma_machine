@@ -76,3 +76,28 @@ u32 ip_to_u32(u8 a, u8 b, u8 c, u8 d)
            ((u32) c << 8)  |
            ((u32) d);
 }
+
+
+u8 mask_to_prefix(u32 mask)
+{
+    u8 bits = 0;
+
+    while (mask & 0x80000000) {
+        bits++;
+        mask <<= 1;
+    }
+    return bits;
+}
+
+
+u32 prefix_to_mask(u8 prefix)
+{
+    // inverso di mask_to_prefix (24 -> 255.255.255.0). shift di 32 non definito in c: 0 a parte
+    if (prefix == 0)
+        return 0;
+
+    if (prefix > 32)
+        prefix = 32;
+
+    return 0xFFFFFFFF << (32 - prefix);
+}
