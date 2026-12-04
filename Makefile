@@ -14,7 +14,9 @@ HEAP = ./build/memory/kheap_creation.o ./build/memory/heap_creation.o ./build/me
 PAGING = ./build/memory/paging.o ./build/memory/paging.asm.o
 
 NET_DRIVERS = ./build/net/drivers/rtl8139.o ./build/net/drivers/e1000.o
-NET = ./build/net/net.o ./build/net/ethernet/ethernet.o ./build/net/ethernet/arp/arp.o $(NET_DRIVERS)
+LINK_LAYER = ./build/net/ethernet/ethernet.o ./build/net/ethernet/arp/arp.o
+
+NET = $(NET_DRIVERS) ./build/net/net.o $(LINK_LAYER)
 
 GPU_DRIVERS = ./build/video/drivers/virtio_gpu/virtio_gpu.o ./build/video/drivers/bochs_vbe/bochs_vbe.o
 GPU = ./build/video/drivers/gpu.o $(GPU_DRIVERS)

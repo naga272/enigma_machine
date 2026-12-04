@@ -1,6 +1,9 @@
 #ifndef ARP_H
 #define ARP_H
 
+#define ARP_PROTOCOL 0x0806
+#define ARP_REQUEST   1
+#define ARP_REPLY     2
 
 struct arp_packet {
     u16 htype;   // Ethernet = 1
@@ -25,13 +28,38 @@ typedef struct arp_cache_entry {
 } arp_cache_entry_t;
 
 
-i32 arp_send_request(struct pci_device* nic, u32 target_ip);
-extern i32 arp_send_request(struct pci_device* nic, u32 target_ip);
-
-i32 arp_recv(struct pci_device* nic, u8* mac_out, u32 target_ip);
-extern i32 arp_recv(struct pci_device* nic, u8* mac_out, u32 target_ip);
+// netif_t e' definita in net.h, che include questo file prima di definirla
+struct netif;
 
 u32 ip_to_u32(u8 a, u8 b, u8 c, u8 d);
 extern u32 ip_to_u32(u8 a, u8 b, u8 c, u8 d);
+
+void init_arp_table_cache();
+extern void init_arp_table_cache();
+
+void karp_view_table();
+extern void karp_view_table();
+
+i32 arp_send(struct netif* iface, u32 target_ip);
+extern i32 arp_send(struct netif* iface, u32 target_ip);
+
+i32 arp_recv(struct netif* iface, u8* mac_out, u32 target_ip);
+extern i32 arp_recv(struct netif* iface, u8* mac_out, u32 target_ip);
+
+i32 arp_resolve(struct netif* iface, u32 target_ip, u8* mac_out);
+extern i32 arp_resolve(struct netif* iface, u32 target_ip, u8* mac_out);
+
+void arp_handle(struct netif* iface, u8* data, u32 len);
+extern void arp_handle(struct netif* iface, u8* data, u32 len);
+
+i32 rarp_send(struct netif* iface, u8* target_mac);
+extern i32 rarp_send(struct netif* iface, u8* target_mac);
+
+i32 rarp_recv(struct netif* iface, u32* ip_out, u8* target_mac);
+extern i32 rarp_recv(struct netif* iface, u32* ip_out, u8* target_mac);
+
+extern u32 mask;
+extern u32 my_ip;
+extern u32 gateway;
 
 #endif

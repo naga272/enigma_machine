@@ -29,7 +29,7 @@ MODULE_DESCRIPTION("gestione del livello 2 del tcp/ip (link layer)");
 *            vsend_nic()       -> layer 1
 *            /    |    \
 *           /     |     \
-*   driver_1.c    |      driver_2.c
+*   driver_1.c    |      driver_3.c
 *                 |
 *             driver_2.c
 */
@@ -49,11 +49,11 @@ MODULE_DESCRIPTION("gestione del livello 2 del tcp/ip (link layer)");
 * Significa:
 * 52:54:00:12:34:56 manda in broadcast qualcosa in LAN usando il protocollo ARP (0x0806)
 */
-
-
-i32 ethernet_send(struct pci_device* nic, u8* dst, u16 ethertype, void* payload, u32 payload_len)
+O3 i32 ethernet_send(netif_t* iface, u8* dst, u16 ethertype, void* payload, u32 payload_len)
 {
-    u32 actual_payload_len = (payload_len < 46) ? 46 : payload_len;
+    struct pci_device* nic = iface->nic;
+    u32 actual_payload_len = payload_len;
+
     u32 frame_len = sizeof(struct ethernet_frame) + actual_payload_len;
 
     struct ethernet_frame* frame = kcalloc(frame_len);
@@ -78,25 +78,39 @@ i32 ethernet_send(struct pci_device* nic, u8* dst, u16 ethertype, void* payload,
 }
 
 
-i32 ethernet_recv(struct pci_device* nic, void* out, u32 max_len)
+O3 void ethernet_dispatcher(netif_t* iface, u8* frame, u32 len)
 {
-    u8* frame = kmalloc(1600);
-
-    i32 len = vrecv_nic(nic, frame, 1600);
-    if (len <= 14)
-        return -1;
+    /*
+    * gestione a livello ethernet
+    * dei pacchetti in transito.
+    * in base al protocollo,
+    * viene mandato alla funzione dedicata
+    * a quel protocollo
+    */
+    if (len < 14)
+        return;
 
     struct ethernet_frame* eth = (void*) frame;
+    switch (htons_16b(eth->ethertype)) {
+        case PROTOCOL_ARP:
+            arp_handle(iface, eth->payload, len - 14);
+            break;
+        case PROTOCOL_IPV4:
+            ipv4_dispatcher(iface, eth->payload, len - 14);
+            break;
+        default:
+            break; // unknow
+    }
+}
 
-    // u16 type = eth->ethertype;
 
-    u32 payload_len = len - 14;
+O3 void ethernet_recv()
+{
+    u8 frame[1600];
 
-    if (payload_len > max_len)
-        return -1;
-
-    memcpy(out, eth->payload, payload_len);
-
-    kfree(frame);
-    return payload_len;
+    for (u32 i = 0; i < act_num_netif; i++) {
+        i32 len;
+        while ((len = vrecv_nic(netifs[i].nic, frame, sizeof(frame))) > 0)
+            ethernet_dispatcher(&netifs[i], frame, len);
+    }
 }

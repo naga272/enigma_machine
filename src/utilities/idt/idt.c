@@ -370,6 +370,22 @@ O3 void int1fh_handler(struct regs_t *r)
 u8 ticks_int20_pit = 0;
 u8 is_first_rendering_bsod = 1;
 
+/*
+* pit_ticks: tick dall'avvio (50 ms l'uno), non si azzera mai.
+*   serve ai timeout (attesa della reply arp) e al timestamp della cache arp
+* entry_dict_arp_flag: segnale per eseguire una verifica su arp_table_cache
+* volatile: le scrive l'interrupt, il resto del kernel le legge
+*/
+volatile u32 pit_ticks = 0;
+volatile u8 entry_dict_arp_flag = 0;
+
+// tick dell'ultima verifica, lo usa solo l'handler
+static u32 last_arp_sweep = 0;
+
+// ogni 1200 tick (60 * 20 = 60 secondi)
+#define ARP_SWEEP_TICKS (60 * HZ)
+
+
 O3 void int20h_handler(struct regs_t* r)
 {
     r->int_no = 32;
@@ -378,6 +394,15 @@ O3 void int20h_handler(struct regs_t* r)
     esegue la funzione do_pit()
     */
     insert_markov_entry((uchar) r->int_no);
+
+    // non si azzera: il tempo passato e' sempre pit_ticks - inizio
+    pit_ticks++;
+
+    // ogni 60 secondi: la verifica della cache la fa il main loop
+    if (pit_ticks - last_arp_sweep >= ARP_SWEEP_TICKS) {
+        last_arp_sweep = pit_ticks;
+        entry_dict_arp_flag = 1;
+    }
 
     // ogni 50 ms * 20 = 1000 ms si aggiorna l'orario (vedi pit.h)
     
