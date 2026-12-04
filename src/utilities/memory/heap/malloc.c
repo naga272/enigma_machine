@@ -73,7 +73,8 @@ O3 i32 heap_get_start_block(struct heap* heap, u32 total_blocks)
             break;
     }
 
-    if (bs == -1)
+    // anche una sequenza libera in fondo alla tabella ma troppo corta non va bene
+    if (bs == -1 || bc != total_blocks)
         return -ENOMEM;
 
     return bs;
@@ -148,6 +149,10 @@ static inline void* heap_alloc(struct heap* heap, size_t size)
 
 O3 ainline void* heap_alloc(struct heap* heap, size_t size)
 {
+    // 0 blocchi: restituirebbe un indirizzo mai segnato come occupato
+    if (size == 0)
+        return NULL;
+
     u32 arrotonda_num_bytes = heap_align_value_to_upper(size);
     u32 total_blocks_required = arrotonda_num_bytes / BLOCK_SIZE_HEAP;
 
@@ -161,9 +166,11 @@ O3 ainline void heap_mark_blocks_free(struct heap *heap, u32 num_block)
     ma anche quelli concatenati a lui */
 
     for (u32 idx = num_block; idx < heap->table->total; idx++) {
+        // il flag si legge prima di azzerare la voce
+        HEAP_BLOCK_TABLE_ENTRY entry = heap->table->entry[idx];
         heap->table->entry[idx] = HEAP_BLOCK_TABLE_ENTRY_FREE;
 
-        if (heap->table->entry[idx] != HEAP_BLOCK_HAS_NEXT)
+        if (!(entry & HEAP_BLOCK_HAS_NEXT))
             break;
     }
 }
@@ -181,6 +188,9 @@ O3 ainline void heap_free(struct heap* heap, void *addrs)
 O3 void* kcalloc(size_t size)
 {
     void *ptr = heap_alloc(&kernel_heap, size);
+    if (!ptr)
+        return NULL;
+
     return memset(ptr, 0, size);
 }
 
@@ -193,17 +203,27 @@ O3 void* kmalloc(size_t size)
 
 O3 void* krealloc(void* old_ptr, size_t old_size, size_t new_size)
 {
-    // mi serve in pci.c
-    if (old_ptr == 0 || old_ptr == NULL)
+    /*
+    * come realloc: se fallisce restituisce NULL e old_ptr resta valido,
+    * quindi chi chiama non deve sovrascrivere subito il vecchio puntatore
+    */
+    if (!old_ptr)
         return heap_alloc(&kernel_heap, new_size);
 
-    // da completare (caso in cui richiesta una grandezza minore)
-    if (old_size > new_size)
+    if (new_size == 0) {
+        kfree(old_ptr);
+        return NULL;
+    }
+
+    // i blocchi gia' presi bastano (anche quando si rimpicciolisce): stesso puntatore
+    if (heap_align_value_to_upper(new_size) <= heap_align_value_to_upper(old_size))
+        return old_ptr;
+
+    char* new_ptr = heap_alloc(&kernel_heap, new_size);
+    if (!new_ptr)
         return NULL;
 
     char* tmp_old_ptr = (char*) old_ptr;
-    char* new_ptr = heap_alloc(&kernel_heap, new_size);
-
     for (u32 idx = 0; idx < old_size; idx++)
         new_ptr[idx] = tmp_old_ptr[idx];
 
@@ -215,5 +235,8 @@ O3 void* krealloc(void* old_ptr, size_t old_size, size_t new_size)
 
 O3 void kfree(void *address)
 {
+    if (!address)
+        return;
+
     heap_free(&kernel_heap, address);
 }

@@ -51,12 +51,18 @@ O3 static inline ainline struct page* init_page()
 O3 static inline ainline void create_new_page(struct book* self)
 {
     // void* krealloc(void* old_ptr, size_t old_size, size_t new_size);
-    self->pg = krealloc(
+    // un puntatore in piu' (non un byte) per la nuova pagina
+    struct page** pg = krealloc(
         self->pg,
         sizeof(struct page*) * self->total_pg,
-        sizeof(struct page*) * self->total_pg + 1
+        sizeof(struct page*) * (self->total_pg + 1)
     );
 
+    // krealloc fallita: self->pg e' ancora valido
+    if (!pg)
+        return;
+
+    self->pg = pg;
     self->pg[self->total_pg] = init_page();
     self->total_pg++;
 }

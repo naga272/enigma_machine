@@ -25,16 +25,16 @@ O3 ainline struct paging_4gb_chunk* init_page_directory(u8 flags)
     *   inizializza la tabella per la directory page
     *   directory Page[1024] -> Page Table[1024] -> 4096 bytes  
     * ** */
-    struct paging_4gb_chunk* chunk = kcalloc(sizeof(struct paging_4gb_chunk));
+    struct paging_4gb_chunk* chunk = kmalloc(sizeof(struct paging_4gb_chunk));
 
-    u32* directory = kcalloc(sizeof(u32) * SIZE_PAGE_DIRECTORY);
+    u32* directory = kmalloc(sizeof(u32) * SIZE_PAGE_DIRECTORY);
 
     u32 offset = 0;
 
     for (u32 idx = 0; idx < SIZE_PAGE_DIRECTORY; idx++) {
 
         // creo una tabella per ogni entry di directory
-        u32* page_table = kcalloc(sizeof(u32) * SIZE_PAGE_TABLE);
+        u32* page_table = kmalloc(sizeof(u32) * SIZE_PAGE_TABLE);
 
         // per ogni tabella creata devo assegnare 1024 blocchi
         init_page_table(page_table, offset, flags);
