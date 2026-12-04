@@ -1,5 +1,7 @@
-#define INIT_PCI_STRUCT_LIST
 #include "utilities/pci/pci.h"
+#include "utilities/memory/heap/malloc.h"
+#include "utilities/video/video.h"
+#include "utilities/idt/idt.h"
 
 
 MODULE_LICENSE("GPL-3.0");
@@ -34,8 +36,17 @@ MODULE_DESCRIPTION("gestione pci e get di tutti i device collegati");
 */
 
 
-extern void print_hex(size_t);
-extern void print(const uchar*);
+// array di gpu device
+pci_dev_list_t* gpus = NULL;
+
+// array di network interface controller
+pci_dev_list_t* nics = NULL;
+
+// array di Mass storage controller
+pci_dev_list_t* massStocs = NULL;
+
+// array di bridge controller
+pci_dev_list_t* brcs = NULL;
 
 
 O3 ainline u32 pci_read32(u8 bus, u8 slot, u8 func, u8 offset)
@@ -96,6 +107,15 @@ O3 void pci_enable_device(struct pci_device* dev)
 
     // CPU può usare in/out sui BAR I/O
     reg |= (1 << 0); // I/O Space
+
+    // cpu puo' accedere ai bar in memoria (mmio, es. e1000).
+    // solo se il firmware ne ha assegnato uno: indirizzo 0 = bar non assegnato
+    for (u8 i = 0; i < 6; i++) {
+        if (dev->bar[i].type == 0 && dev->bar[i].addr != 0) {
+            reg |= (1 << 1); // Memory Space
+            break;
+        }
+    }
 
     // NIC può fare DMA sulla RAM
     reg |= (1 << 2); // Bus Master
@@ -356,6 +376,13 @@ O3 ainline pci_dev_list_t* dynamic_insert_in_struct(pci_dev_list_t* array, struc
 }
 
 
+#define DEV_UNKNOW 0x00
+#define MASS_STOCS 0x01
+#define MASS_NICS 0x02
+#define MASS_GPUS 0x03
+#define MASS_BRCS 0x06
+
+
 O3 ainline void pci_memorize_device(struct pci_device *dev)
 {
     /*
@@ -366,18 +393,18 @@ O3 ainline void pci_memorize_device(struct pci_device *dev)
     *      0x06 -> Bridge Device
     */
     switch (dev->class_code) {
-        case 0x00:
+        case DEV_UNKNOW:
             break;  // dispositivo non riconosciuto
-        case 0x01:
+        case MASS_STOCS:
             massStocs = dynamic_insert_in_struct(massStocs, dev);
             break;
-        case 0x02:
+        case MASS_NICS:
             nics = dynamic_insert_in_struct(nics, dev);
             break;
-        case 0x03:
+        case MASS_GPUS:
             gpus = dynamic_insert_in_struct(gpus, dev);
             break;
-        case 0x06:
+        case MASS_BRCS:
             brcs = dynamic_insert_in_struct(brcs, dev);
             break;    
         default:
@@ -390,7 +417,15 @@ O3 void search_all_device_pci()
 {
     for (u16 bus = 0; bus < 256; bus++) {
         for (u8 slot = 0; slot < 32; slot++) {
-            for (u8 func = 0; func < 8; func++) {
+            u16 vendor = pci_get_vendor(bus, slot, 0);
+
+            if (DEVICE_INESISTENTE(vendor))
+                continue;
+
+            u8 header_type = (pci_read32(bus, slot, 0, 0x0C) >> 16) & 0xFF;
+            u8 num_func = (header_type & 0x80) ? 8 : 1;
+
+            for (u8 func = 0; func < num_func; func++) {
                 u16 vendor = pci_get_vendor(bus, slot, func);
 
                 if (DEVICE_INESISTENTE(vendor))
