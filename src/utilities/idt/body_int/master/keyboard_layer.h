@@ -1,6 +1,6 @@
 
-#ifndef KEYBOARD_H
-#define KEYBOARD_H
+#ifndef KEYBOARD_LAYER_H
+#define KEYBOARD_LAYER_H
 
 #include "config.h"
 
