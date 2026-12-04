@@ -12,6 +12,7 @@ MODULE_DESCRIPTION("driver per la gestione e configurazione dei dispositivi rtl8
 
 extern void print_hex(size_t);
 
+
 #define RTL_RX_OK   (1 << 0)
 #define RTL_RX_ERR  (1 << 1)
 
@@ -51,7 +52,7 @@ O3 ainline void print_mac(struct pci_device* nic)
     rtl8139_dev_t* rtl = (rtl8139_dev_t*) nic->priv;
 
     kprintf(
-        "mac address: %i:%i:%i:%i:%i:%i\n",
+        "mac address: %x:%x:%x:%x:%x:%x\n",
         rtl->mac[0],
         rtl->mac[1],
         rtl->mac[2],
@@ -119,34 +120,128 @@ O3 ainline i32 send_rtl8139(struct pci_device* dev, void* data, u32 len)
     if (!rtl || !data || len == 0 || len > 1514)
         return -1;
 
-    memcpy(rtl->tx_buffer, data, len);
+    // la nic usa i 4 descrittori a turno: cur_tx e' quello che si aspetta
+    u32 i = rtl->cur_tx;
+    u32 tsd = rtl->io_base + TSD0 + 4 * i;
 
-    // TSAD0 = buffer address
-    outl(rtl->io_base + TSAD0, (u32)rtl->tx_buffer);
+    // OWN = 1: la nic ha finito di leggere il buffer di questo slot
+    u32 timeout = 1000000;
+    while (!(insl(tsd) & TSD_OWN)) {
+        if (--timeout == 0)
+            return -1;
+    }
 
-    // TSD0 = length + start
-    outl(rtl->io_base + TSD0, len);
+    memcpy(rtl->tx_buffer[i], data, len);
+
+    // scrivere la lunghezza azzera OWN e fa partire l'invio
+    outl(tsd, len);
+
+    rtl->cur_tx = (i + 1) % NUM_TX_DESC;
 
     return len;
 }
 
 
-O3 ainline i32 recv_rtl8139(struct pci_device* dev, void* out, u32 max_len)
+O3 ainline void dump_regs_rtl8139(struct pci_device* dev)
 {
-    /* Not yet ready */
+    /* Mi aiuta per il debug: registri della nic e inizio del ring rx */
     rtl8139_dev_t* rtl = dev->priv;
 
-    print((uchar*) "Aspetto pacchetto...\n");
-    int timeout = 10000000;
+    print((uchar*) "ISR: ");
+    print_hex((u32) insw(rtl->io_base + 0x3E));
+    print((uchar*) "\n");
 
-    // 0x01 è il bit BUFE (Buffer Empty)
-    while (!(insw(rtl->io_base + 0x3E) & 0x01)) { 
-        timeout--;
-        if (timeout <= 0) {
-            print((uchar*)"Timeout! Nessun pacchetto ricevuto.\n");
-            return 0;
-        }
+    print((uchar*) "CR: ");
+    print_hex((u32) insb(rtl->io_base + CR));
+    print((uchar*) "\n");
+
+    print((uchar*) "CAPR: ");
+    print_hex((u32) insw(rtl->io_base + CAPR));
+    print((uchar*) "\n");
+
+    // CBR (Current Buffer Address, 0x3A): posizione dove la nic sta
+    // per scrivere il prossimo byte nel ring rx. Se resta 0/invariato
+    // anche dopo l'arrivo di un pacchetto (visibile con wireshark),
+    // vuol dire che la nic non lo ha mai scritto in memoria (filtro
+    // RCR/RE non attivi davvero), non che e' un problema di lettura
+    // software dell'ISR.
+    print((uchar*) "CBR: ");
+    print_hex((u32) insw(rtl->io_base + 0x3A));
+    print((uchar*) "\n");
+    // RBSTART riletto dal registro (0x30): deve combaciare con
+    // l'indirizzo reale di rtl->rx_buffer. Se non combaciano,
+    // la nic sta scrivendo (o tentando di scrivere) altrove.
+    print((uchar*) "RBSTART reg: ");
+    print_hex(insl(rtl->io_base + 0x30));
+    print((uchar*) "\n");
+
+    print((uchar*) "rx_buffer ptr: ");
+    print_hex((u32) rtl->rx_buffer);
+    print((uchar*) "\n");
+
+    // RCR riletto (0x44): conferma che AAP/APM/AM/AB siano
+    // davvero persistiti sul device.
+    print((uchar*) "RCR reg: ");
+    print_hex(insl(rtl->io_base + RCR));
+    print((uchar*) "\n");
+
+    // MPC (Missed Packet Counter, 0x4C): se > 0, la nic ha visto
+    // pacchetti sul cavo ma non e' riuscita a scriverli in RAM
+    // (es. bus mastering disabilitato / dma fallita) -> problema
+    // lato pci/dma, non lato filtro RCR.
+    print((uchar*) "MPC: ");
+    print_hex(insl(rtl->io_base + 0x4C));
+    print((uchar*) "\n");
+
+    // PCI Command register (offset 0x04) riletto direttamente dal
+    // config space: bit0=I/O space enable, bit2=Bus Master enable.
+    // Se bit2 e' a 0, la nic non puo' fisicamente scrivere via DMA
+    // in rx_buffer -> spiegherebbe ISR/CBR sempre a 0 a prescindere
+    // dal filtro RCR.
+    {
+        u32 pci_addr =
+            (u32) (1 << 31)                 |
+            ((u32) dev->bus  << 16)         |
+            ((u32) dev->slot << 11)         |
+            ((u32) dev->func << 8)          |
+            ((u32) (0x04 & 0xFC));
+
+        outl(CONFIG_ADDRESS, pci_addr);
+        u32 pci_cmd_status = insl(CONFIG_DATA);
+
+        print((uchar*) "PCI CMD/STATUS: ");
+        print_hex(pci_cmd_status);
+        print((uchar*) "\n");
     }
+
+    // Dump grezzo dei primi 32 byte del buffer rx, a prescindere
+    // da ISR/CBR/MPC: se la nic ha davvero scritto qualcosa via
+    // DMA (anche se i registri di stato non lo segnalano), qui
+    // vedremo byte diversi da 0 (in particolare i primi 4: status
+    // + length dell'header del pacchetto).
+    print((uchar*) "rx_buffer[0..31]: ");
+    for (u8 i = 0; i < 32; i++) {
+        print_hex((u32) rtl->rx_buffer[i]);
+        print((uchar*) " ");
+    }
+    print((uchar*) "\n");
+}
+
+
+O3 ainline i32 recv_rtl8139(struct pci_device* dev, void* out, u32 max_len)
+{
+    /*
+    * non bloccante: 0 se il ring e' vuoto, -1 se errore, altrimenti len.
+    * l'attesa la fa chi chiama (es. arp_recv), che controlla il timeout
+    */
+    rtl8139_dev_t* rtl = dev->priv;
+
+    if (!rtl || !out)
+        return -1;
+
+    // 0x01 e' il bit BUFE (Buffer Empty): nessun frame da leggere
+    if (insb(rtl->io_base + CR) & 0x01)
+        return 0;
 
     u32 offset = rtl->cur_rx;
     u8* rx_buf = rtl->rx_buffer;
@@ -157,12 +252,13 @@ O3 ainline i32 recv_rtl8139(struct pci_device* dev, void* out, u32 max_len)
     if (!(status & RTL_RX_OK))
         return -1;
 
-    if (status & (1 << 1)) // RER (Receive Error) o altri bit di errore dell'header
+    // FAE (frame alignment erro)
+    if (status & (1 << 1))
         set_message_x_panic((uchar*) "recv status error");
 
     u16 copy_len = (len > max_len) ? max_len : len;
 
-    u32 data_offset = (offset + 4) % RX_BUFFER;
+    u32 data_offset = (offset + 4);
 
     if (data_offset + len > RX_BUFFER) {
         u32 first_part_len = RX_BUFFER - data_offset;
@@ -180,14 +276,14 @@ O3 ainline i32 recv_rtl8139(struct pci_device* dev, void* out, u32 max_len)
     }
 
     rtl->cur_rx = (offset + len + 4 + 3) & ~3;
-    rtl->cur_rx %= RX_BUFFER;
+    rtl->cur_rx %= RX_RING;
 
     i32 capr_val = (i32) rtl->cur_rx - 16;
     if (capr_val < 0)
-        capr_val += RX_BUFFER;
+        capr_val += RX_RING;
 
     outw(rtl->io_base + CAPR, (u16) capr_val);
-
+    outw(rtl->io_base + 0x3E, 0x01);
     return len;
 }
 
@@ -207,8 +303,9 @@ O3 ainline void init_rx_buffer_rtl8139(struct pci_device* nic)
     // comunicazione con l'rtl8139 di dove si trova il buffer rx in ram
     outl(rtl->io_base + 0x30, (u32) rtl->rx_buffer);
 
-    //  outportw(ioaddr + 0x3C, 0x0005); // Sets the TOK and ROK bits high
-    outw(rtl->io_base + 0x3C, 0x0005);
+    // IMR a 0: nessun bit di ISR e' mascherato e' abilitato
+    // a generare un IRQ fisico).
+    outw(rtl->io_base + 0x3C, 0x0000);
 
     /*
      0x44 = RCR (Receive Configuration Register)
@@ -226,18 +323,30 @@ O3 ainline void init_rx_buffer_rtl8139(struct pci_device* nic)
     */
     outl(
         rtl->io_base + RCR,
+        (1 << 0) |  // AAP - Accept All Packets (promiscuo).
         (1 << 1) |
         (1 << 2) |
         (1 << 3) |
         (1 << 4) |
         (1 << 7)
     );
-
-    // Reset CAPR
-    outw(rtl->io_base + CAPR, 0);
-
     // Enable Receive and Transmitter
-    outb(rtl->io_base + CR, 0x0C); // Sets the RE and TE bits high
+    outb(rtl->io_base + CR, 0x0C);
+}
+
+
+O3 ainline void init_tx_buffer_rtl8139(struct pci_device* nic)
+{
+    /*
+    * Ogni descrittore ha il suo buffer fisso, quindi i 4 TSAD si scrivono
+    * una volta sola. Dopo il reset la nic riparte dallo slot 0: cur_tx pure.
+    */
+    rtl8139_dev_t* rtl = (rtl8139_dev_t*) nic->priv;
+
+    for (u32 i = 0; i < NUM_TX_DESC; i++)
+        outl(rtl->io_base + TSAD0 + 4 * i, (u32) rtl->tx_buffer[i]);
+
+    rtl->cur_tx = 0;
 }
 
 
@@ -263,9 +372,9 @@ i32 get_bar0_dev(struct pci_device* nic)
 }
 
 
-O3 void init_rtl8139(struct pci_device* device) 
+O3 void init_rtl8139(struct pci_device* device)
 {
-    rtl8139_dev_t* rtl8139 = kcalloc(sizeof(rtl8139_dev_t));
+    rtl8139_dev_t* rtl8139 = (rtl8139_dev_t*) kcalloc(sizeof(rtl8139_dev_t));
     net_ops_t* ops_rtl8139 = (net_ops_t*) kcalloc(sizeof(net_ops_t));
 
     if (!rtl8139)
@@ -290,6 +399,7 @@ O3 void init_rtl8139(struct pci_device* device)
     ops_rtl8139->recv = recv_rtl8139;
     ops_rtl8139->print_mac = print_mac;
     ops_rtl8139->init_rx_buffer = init_rx_buffer_rtl8139;
+    ops_rtl8139->init_tx_buffer = init_tx_buffer_rtl8139;
     ops_rtl8139->get_bar0_dev = get_bar0_dev;
 
     device->priv_methods = (void*) ops_rtl8139;
