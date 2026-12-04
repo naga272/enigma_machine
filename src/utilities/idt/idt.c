@@ -1,6 +1,6 @@
 
 /*
-*   GESTIONE DEGLI INTERRUPT: 
+*   GESTIONE DEGLI INTERRUPT:
 *   Quando si verifica un interrupt, il processore cerca la corrispondente voce nella IDT e chiama la funzione di gestione specificata. 
 *   Se viene premuto per esempio un tasto, viene triggerato l'interrupt 0x21, e il processore chiama int21h, 
 *   che a sua volta chiama int21h_handler per gestire l'evento.
@@ -393,8 +393,7 @@ O3 void int20h_handler(struct regs_t* r)
     Triggherata dal PIT, se è stato triggherata una eccezione dalla cpu
     esegue la funzione do_pit()
     */
-    insert_markov_entry((uchar) r->int_no);
-
+    
     // non si azzera: il tempo passato e' sempre pit_ticks - inizio
     pit_ticks++;
 
@@ -405,7 +404,6 @@ O3 void int20h_handler(struct regs_t* r)
     }
 
     // ogni 50 ms * 20 = 1000 ms si aggiorna l'orario (vedi pit.h)
-    
     if (ticks_int20_rtc >= 20) {
         set_rtc_dirty(&t, 1);
         ticks_int20_rtc = 0;
@@ -436,7 +434,6 @@ out:
 
 extern void gestisci_scancode_from_controller(u8);
 
-
 O3 void int21h_handler(struct regs_t* r)
 {
     r->int_no = 33;
@@ -466,7 +463,6 @@ O3 void int21h_handler(struct regs_t* r)
     * Se il buffer è stato svuotato completamente, il PIC abbassa IRQ#1.
     * NB: 0x60 è il gate per il buffer del controller, non del controlle (lui ha la gate 0x64)
     */
-    insert_markov_entry((uchar) r->int_no);
 
     u8 scancode = insb(0x60);
 
@@ -480,7 +476,6 @@ out:
 O3 void int22h_handler(struct regs_t* r)
 {
     r->int_no = 34;
-    insert_markov_entry((uchar) r->int_no);
     EOI_MASTER;
 }
 
@@ -488,7 +483,6 @@ O3 void int22h_handler(struct regs_t* r)
 O3 void int23h_handler(struct regs_t* r)
 {
     r->int_no = 35;
-    insert_markov_entry((uchar) r->int_no);
     EOI_MASTER;
 }
 
@@ -496,7 +490,6 @@ O3 void int23h_handler(struct regs_t* r)
 O3 void int24h_handler(struct regs_t* r)
 {
     r->int_no = 36;
-    insert_markov_entry((uchar) r->int_no);
     EOI_MASTER;
 }
 
@@ -504,7 +497,6 @@ O3 void int24h_handler(struct regs_t* r)
 O3 void int25h_handler(struct regs_t* r)
 {
     r->int_no = 37;
-    insert_markov_entry((uchar) r->int_no);
     EOI_MASTER;
 }
 
@@ -512,7 +504,6 @@ O3 void int25h_handler(struct regs_t* r)
 O3 void int26h_handler(struct regs_t* r)
 {
     r->int_no = 38;
-    insert_markov_entry((uchar) r->int_no);
     EOI_MASTER;
 }
 
@@ -520,7 +511,6 @@ O3 void int26h_handler(struct regs_t* r)
 O3 void int27h_handler(struct regs_t* r)
 {
     r->int_no = 39;
-    insert_markov_entry((uchar) r->int_no);
     EOI_MASTER;
 }
 
@@ -713,7 +703,6 @@ O3 ainline void init_slave_pic()
 
 O3 ainline void init_value_hardware()
 {
-
 #ifdef PIC_ALLOW
     init_slave_pic();
     init_hardware_rtc();     // configura tutto il RTC
