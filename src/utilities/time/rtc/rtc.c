@@ -1,5 +1,5 @@
 #include "utilities/io/io.h"
-#include "utilities/idt/body_int/slave/rtc_orologio.h"
+#include "utilities/time/rtc/rtc.h"
 
 
 MODULE_LICENSE("GPL-3.0");
@@ -77,29 +77,23 @@ O3 void rtc_get_time(struct tempo_t *t)
 {
     rtc_wait_update_end();
 
-    // alla conversione devo aggiungere il timezone
-    t->sec = rtc_get_sec_utc() + 29;
+    t->sec = rtc_get_sec_utc();
 
     if (t->sec >= 60)
         t->sec = t->sec % 60;
 
-    t->min = rtc_get_min_utc() + 6;
+    t->min = rtc_get_min_utc();
 
-    /* 
-    *   se t->min si trova a 59 e faccio + 4 esce fuori 63,
-    *   e quindi finisco per stampare in output HH:63:SS
-    *   Uso il modulo per togliere questo problema
-    * */
     if (t->min >= 60)
         t->min = t->min % 60;
 
-    t->ore = rtc_get_ore_utc() + 2;
-
+    t->ore = rtc_get_ore_utc();
     if (t->ore >= 24)
         t->ore = t->ore % 24;
 
     t->giorno_sett = rtc_get_giorno_of_week_utc();
     t->giorno_mese = rtc_get_giorno_mese_utc();
+
     t->mese = rtc_get_mese_utc();
     t->anno = rtc_get_anno_utc();
 }
