@@ -1,5 +1,8 @@
 # ./build/book/book.o
-UTILITIES = ./build/stdlib/stdlib.o ./build/string/string.o ./build/shell/command.o ./build/video/video.o ./build/video/kprintf.o ./build/atomic/atomic.o ./build/conversion/conversion.o ./build/patricia_tree/patricia_tree.o ./build/dict/dict.o
+# un .o per ogni comando della shell (src/utilities/shell/<nome>/<nome>.c)
+SHELL_COMMANDS = ./build/shell/reboot/reboot.o ./build/shell/quit/quit.o ./build/shell/cls/cls.o ./build/shell/ifconfig/ifconfig.o ./build/shell/gpuinfo/gpuinfo.o ./build/shell/reload_time/reload_time.o ./build/shell/arptable/arptable.o ./build/shell/ping/ping.o
+
+UTILITIES = ./build/stdlib/stdlib.o ./build/string/string.o ./build/shell/command.o $(SHELL_COMMANDS) ./build/video/video.o ./build/video/kprintf.o ./build/atomic/atomic.o ./build/conversion/conversion.o ./build/patricia_tree/patricia_tree.o ./build/dict/dict.o
 
 SETUP = ./build/setup/setup.o ./build/markov/markov.o
 
@@ -177,8 +180,41 @@ iso: ./bin/os.bin
 ./build/shell/command.o: ./src/utilities/shell/command.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/command.c -o ./build/shell/command.o
 
+./build/shell/reboot/reboot.o: ./src/utilities/shell/reboot/reboot.c
+	mkdir -p ./build/shell/reboot
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/reboot/reboot.c -o ./build/shell/reboot/reboot.o
+
+./build/shell/quit/quit.o: ./src/utilities/shell/quit/quit.c
+	mkdir -p ./build/shell/quit
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/quit/quit.c -o ./build/shell/quit/quit.o
+
+./build/shell/cls/cls.o: ./src/utilities/shell/cls/cls.c
+	mkdir -p ./build/shell/cls
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/cls/cls.c -o ./build/shell/cls/cls.o
+
+./build/shell/ifconfig/ifconfig.o: ./src/utilities/shell/ifconfig/ifconfig.c
+	mkdir -p ./build/shell/ifconfig
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/ifconfig/ifconfig.c -o ./build/shell/ifconfig/ifconfig.o
+
+./build/shell/gpuinfo/gpuinfo.o: ./src/utilities/shell/gpuinfo/gpuinfo.c
+	mkdir -p ./build/shell/gpuinfo
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/gpuinfo/gpuinfo.c -o ./build/shell/gpuinfo/gpuinfo.o
+
+
 ./build/time/timer.o: ./src/utilities/time/timer.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/time/timer.c -o ./build/time/timer.o
+
+./build/shell/reload_time/reload_time.o: ./src/utilities/shell/reload_time/reload_time.c
+	mkdir -p ./build/shell/reload_time
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/reload_time/reload_time.c -o ./build/shell/reload_time/reload_time.o
+
+./build/shell/arptable/arptable.o: ./src/utilities/shell/arptable/arptable.c
+	mkdir -p ./build/shell/arptable
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/arptable/arptable.c -o ./build/shell/arptable/arptable.o
+
+./build/shell/ping/ping.o: ./src/utilities/shell/ping/ping.c
+	mkdir -p ./build/shell/ping
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/ping/ping.c -o ./build/shell/ping/ping.o
 
 
 ./build/video/kprintf.o: ./src/utilities/video/kprintf.c

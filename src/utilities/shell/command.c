@@ -1,20 +1,9 @@
 #include "config.h"
 
-#include "utilities/io/io.h"
 #include "utilities/video/kprintf.h"
 #include "utilities/shell/command.h"
-#include "utilities/pci/pci.h"
-#include "utilities/net/net.h"
 #include "utilities/patricia_tree/patricia_tree.h"
-#include "utilities/idt/body_int/slave/rtc_orologio.h"
-
-
-#define OS_X_QEMU
-
-
-#if defined(OS_X_QEMU) && defined(OS_X_XBOCHS) && defined(OS_X_X86)
-    #error, "impossibile definire OS_X_QEMU, OS_X_XBOCHS, OS_X_X86 insieme"
-#endif
+#include "utilities/memory/heap/malloc.h"
 
 
 MODULE_LICENSE("GPL-3.0");
@@ -22,92 +11,8 @@ MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("gestione comandi per la shell");
 
 
-extern pci_dev_list_t* nics;
-extern struct tempo_t t;
-
-
-uchar* vec_reload_time_comm = (uchar*) "RELOAD_TIME";
-uchar* vec_reboot_comm      = (uchar*) "REBOOT";
-uchar* vec_power_off_comm   = (uchar*) "QUIT";
-uchar* vec_cls_comm         = (uchar*) "CLS";
-uchar* vec_ifconfig_comm    = (uchar*) "IFCONFIG";
-
-
-
-u8 reboot()
-{
-    /*
-    *   Uso il controller della tastiera per forzare il riavvio hardware della cpu
-    *   - 0x64 e' la porta per il controller della tastiera
-    *   - 0xFE e' il comando Pulse Output Line. 
-    *       Questo comando abbassa la linea RESET della cpu.
-    *       La cpu ricevendo il segnale di reset ricomincia da zero,
-    * ** */
-    outb(0x64, 0xFE);
-    return 1;
-}
-
-
-u8 power_off()
-{
-#ifdef OS_X_QEMU
-    /* 
-    *   uso una porta specifica che viene intercettata da qemu,
-    *   che vedendo il valore 0x2000 capisce che deve spegnere la macchina
-    */
-    // :D
-    outw(0x604, 0x2000);
-#endif
-
-#ifdef OS_X_XBOCHS
-    // :D
-    outw(0xB004, 0x2000);
-#endif
-
-#ifdef OS_X_X86
-    // >_<
-#endif
-    return 1;
-}
-
-
-u8 cls()
-{
-    terminal_initialize(actual_color_terminal);
-    print((uchar*) ">>> ");
-    return 1;
-}
-
-
-u8 ifconfig()
-{
-    for (size_t idx = 0; idx != nics->tot_num_device; idx++) {
-        struct pci_device* nic = &nics->dev[idx];
-        
-        // riduzione accessi in ram
-        net_ops_t* priv_methods = (net_ops_t*) nic->priv_methods;
-
-        kprintf(
-            "\n=== NIC NUMBER %i ===\nName: %s\nVendor: %s\nBar 0: %i\n",
-            nics->tot_num_device,
-            priv_methods->get_name_dev(nic),
-            priv_methods->get_vendor_dev(nic),
-            priv_methods->get_bar0_dev(nic)
-        );
-
-        priv_methods->print_mac(nic);
-    }
-
-    print((uchar*) "\n>>> ");
-    return 1;
-}
-
-
-u8 reload_time()
-{
-    kprintf("Hello, sono in reload_time\n");
-    return 1;
-}
+// argomenti del comando in esecuzione: quello che segue il primo spazio, "" se non ce ne sono
+char* cmd_args = "";
 
 
 O3 ainline void count_occurrence(size_t* num_occurence, char* string, size_t max_len_string, char pattern)
@@ -183,10 +88,26 @@ u8 try_execute_comm(uchar* comm_to_execute)
  
     command_func_t func;
 
-    func = patricia_search(
-        command_tree,
-        (char*) comm_to_execute
-    );
+    // nome del comando fino al primo spazio, il resto va in cmd_args
+    char* line = (char*) comm_to_execute;
+    char name[32];
+    size_t len = 0;
+
+    while (line[len] && line[len] != ' ' && len < sizeof(name) - 1) {
+        name[len] = line[len];
+        len++;
+    }
+    name[len] = '\0';
+
+    // nome troppo lungo: non e' un comando
+    if (line[len] && line[len] != ' ')
+        return 0;
+
+    cmd_args = line + len;
+    while (*cmd_args == ' ')
+        cmd_args++;
+
+    func = patricia_search(command_tree, name);
 
     if (func)
         return func();
@@ -209,4 +130,10 @@ void init_commands()
     patricia_insert(command_tree, "IFCONFIG", ifconfig);
 
     patricia_insert(command_tree, "RELOAD_TIME", reload_time);
+
+    patricia_insert(command_tree, "GPUINFO", gpuinfo);
+
+    patricia_insert(command_tree, "ARPTABLE", arptable);
+
+    patricia_insert(command_tree, "PING", ping);
 }
