@@ -3,7 +3,9 @@
 
 #include <stdint.h>
 #include <stddef.h>
+
 #include "config.h"
+
 #include "utilities/io/io.h"
 #include "utilities/idt/interrupts_num.h"
 #include "utilities/atomic/atomic.h"
@@ -50,7 +52,7 @@ struct idtr_desc
 void idt_init();
 void enable_interrupts();
 void disable_interrupts();
-void set_message_x_panic();
+void set_message_x_panic(uchar* msg);
 
 // usato per l'assegnamento di una funzione di default agli interrupt 
 void no_interrupt();

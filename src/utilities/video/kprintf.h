@@ -5,6 +5,5 @@
 
 
 i32 kprintf(const char* fmt, ...);
-extern i32 kprintf(const char* fmt, ...);
 
 #endif

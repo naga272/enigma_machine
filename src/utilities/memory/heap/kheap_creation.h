@@ -1,7 +1,6 @@
-#ifndef KHEAP_H
-#define KHEAP_H
+#ifndef KHEAP_CREATION_H
+#define KHEAP_CREATION_H
 
-extern void kheap_init();
 void kheap_init();
 
 #endif

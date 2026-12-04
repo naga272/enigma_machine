@@ -3,18 +3,14 @@
 
 #include "config.h"
 
+struct book;
+
 void try_set_colour(uchar c);
-void init_setup();
+void init_setup(struct book* b);
 void do_login();
-void do_config();
+void do_config(uchar* buf_config);
 
-extern void try_set_colour(uchar c);
-extern void init_setup();
-extern void do_config();
-
-extern i32 kprintf(const char* fmt, ...);
-
-extern volatile uchar tmp_char_container;
+extern uchar* magic_num_sec_config;
 extern u8 is_ended_setup;
 
 #endif

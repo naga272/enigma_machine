@@ -1,5 +1,5 @@
-#ifndef INTERRUPTS_H
-#define INTERRUPTS_H 
+#ifndef INTERRUPTS_NUM_H
+#define INTERRUPTS_NUM_H
 
 /* INTERRUPT CPU EXCEPTION */
 extern void int0h();

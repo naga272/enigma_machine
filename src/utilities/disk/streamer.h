@@ -1,5 +1,5 @@
-#ifndef DISKSTREAMER_H
-#define DISKSTREAMER_H
+#ifndef STREAMER_H
+#define STREAMER_H
 
 #include "utilities/disk/disk.h"
 
@@ -26,10 +26,5 @@ i32 diskstreamer_seek(struct disk_stream* stream, i32 pos);
 i32 diskstreamer_read(struct disk_stream* stream, void* out, i32 total);
 void diskstreamer_close(struct disk_stream* stream);
 
-
-extern struct disk_stream* diskstreamer_new(i32 disk_id);
-extern i32 diskstreamer_seek(struct disk_stream* stream, i32 pos);
-extern i32 diskstreamer_read(struct disk_stream* stream, void* out, i32 total);
-extern void diskstreamer_close(struct disk_stream* stream);
 
 #endif

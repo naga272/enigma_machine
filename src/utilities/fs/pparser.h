@@ -16,9 +16,6 @@ struct path_root {
 };
 
 
-extern struct path_root* pathparser_parse(const char* path, const char* current_dir);
-extern void pathparser_free(struct path_root* obj);
-
 struct path_root* pathparser_parse(const char* path, const char* current_dir);
 void pathparser_free(struct path_root* obj);
 

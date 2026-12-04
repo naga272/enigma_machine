@@ -61,11 +61,4 @@ i32 disk_read_block(struct disk* idisk, u32 lba, i32 total, void* buf);
 i32 disk_write_sector(i32 lba, i32 total, void* buf);
 
 
-extern void disk_search_and_init();
-extern struct disk* disk_get(i32 index);
-extern i32 disk_read_sector(i32 lba, i32 total, void* buf);
-extern i32 disk_read_block(struct disk* idisk, u32 lba, i32 total, void* buf);
-extern i32 disk_write_sector(i32 lba, i32 total, void* buf);
-
-
 #endif

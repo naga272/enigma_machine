@@ -3,18 +3,21 @@
 
 #include "utilities/string/string.h"
 
-extern u8 try_execute_comm(uchar*);
-extern u8 power_off();
-extern u8 reboot();
-extern u8 cls();
-extern u8 reload_time();
-extern void init_commands();
+#include "utilities/shell/reboot/reboot.h"
+#include "utilities/shell/quit/quit.h"
+#include "utilities/shell/cls/cls.h"
+#include "utilities/shell/ifconfig/ifconfig.h"
+#include "utilities/shell/gpuinfo/gpuinfo.h"
+#include "utilities/shell/reload_time/reload_time.h"
+#include "utilities/shell/arptable/arptable.h"
+#include "utilities/shell/ping/ping.h"
+
+// argomenti del comando in esecuzione (definita in command.c)
+extern char* cmd_args;
+
 
 u8 try_execute_comm(uchar*);
-u8 power_off();
-u8 reboot();
-u8 cls();
-u8 reload_time();
+
 void init_commands();
 
 typedef struct shell_command {

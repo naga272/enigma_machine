@@ -1,9 +1,8 @@
-#ifndef PIC_H
-#define PIC_H
+#ifndef PCI_H
+#define PCI_H
 
+#include "config.h"
 #include "utilities/io/io.h"
-#include "utilities/memory/heap/malloc.h"
-#include "utilities/video/video.h"
 
 
 #define CONFIG_ADDRESS 0xCF8
@@ -65,26 +64,13 @@ struct virt_pci_dev {
 typedef struct virt_pci_dev pci_dev_list_t;
 
 
-#ifdef INIT_PCI_STRUCT_LIST
-
-// array di gpu device
-pci_dev_list_t* gpus = NULL;
-
-// array di network interface controller
-pci_dev_list_t* nics = NULL;
-
-// array di Mass storage controller
-pci_dev_list_t* massStocs = NULL;
-
-// array di bridge controller
-pci_dev_list_t* brcs = NULL;
-
-#endif
+// liste dei device trovati, definite in pci.c
+extern pci_dev_list_t* gpus;        // gpu
+extern pci_dev_list_t* nics;        // network interface controller
+extern pci_dev_list_t* massStocs;   // mass storage controller
+extern pci_dev_list_t* brcs;        // bridge controller
 
 
 void search_all_device_pci();
-extern void search_all_device_pci();
-extern void set_message_x_panic(uchar* msg);
-extern pci_dev_list_t* get_nics();
 
 #endif

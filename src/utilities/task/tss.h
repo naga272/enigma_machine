@@ -45,6 +45,5 @@ struct tss {
 
 void tss_load(i32 tss_segment);
 
-extern void tss_load(i32 tss_segment);
 
 #endif

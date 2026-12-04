@@ -1,5 +1,5 @@
-#ifndef HEAP_H
-#define HEAP_H
+#ifndef HEAP_CREATION_H
+#define HEAP_CREATION_H
 
 #include "config.h"
 #include "errors_no.h"
@@ -14,9 +14,10 @@
 #define HEAP_BLOCK_TABLE_ENTRY_TAKEN 0x01
 #define HEAP_BLOCK_TABLE_ENTRY_FREE 0x00
 
-// flag che utilizzo per capire se un blocco ha un blocco successivo oppure e' il primo
-#define HEAP_BLOCK_HAS_NEXT  0b100000000
-#define HEAP_BLOCK_IS_FIRST  0b010000000
+// flag che utilizzo per capire se un blocco ha un blocco successivo oppure e' il primo.
+// devono stare negli 8 bit di HEAP_BLOCK_TABLE_ENTRY, sopra il nibble del tipo (0x0F)
+#define HEAP_BLOCK_HAS_NEXT  0b10000000
+#define HEAP_BLOCK_IS_FIRST  0b01000000
 
 #define OS_HEAP_TABLE_ADDRESS   0x07E00
 
@@ -44,7 +45,6 @@ struct heap{
 };
 
 
-extern i32 heap_create(struct heap* obj_heap, void *start_address, void *end_address, struct heap_table* table);
 i32 heap_create(struct heap* obj_heap, void *start_address, void *end_address, struct heap_table* table);
 
 #endif

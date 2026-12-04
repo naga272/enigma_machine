@@ -17,11 +17,15 @@ struct ethernet_frame {
     u8 payload[];       // dimensione variabile
 } __attribute__((packed));
 
+struct netif;
 
-i32 ethernet_send(struct pci_device* nic, u8* dst, u16 ethertype, void* payload, u32 payload_len);
-extern i32 ethernet_send(struct pci_device* nic, u8* dst, u16 ethertype, void* payload, u32 payload_len);
+i32 ethernet_send(netif_t* iface, u8* dst, u16 ethertype, void* payload, u32 payload_len);
+extern i32 ethernet_send(netif_t* iface, u8* dst, u16 ethertype, void* payload, u32 payload_len);
 
-i32 ethernet_recv(struct pci_device* nic, void* out, u32 max_len);
-extern i32 ethernet_recv(struct pci_device* nic, void* out, u32 max_len);
+void ethernet_dispatcher(struct netif* iface, u8* frame, u32 len);
+extern void ethernet_dispatcher(struct netif* iface, u8* frame, u32 len);
+
+void ethernet_recv(void);
+extern void ethernet_recv(void);
 
 #endif

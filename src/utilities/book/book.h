@@ -1,6 +1,9 @@
 #ifndef BOOK_H
 #define BOOK_H
 
+#include "config.h"
+#include "utilities/video/video.h"   // VGA_HEIGHT, VGA_WIDTH
+
 
 struct page{
     uchar content[VGA_HEIGHT][VGA_WIDTH];

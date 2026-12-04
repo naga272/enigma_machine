@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include "config.h"
 
-extern void* memset(void *ptr, int, size_t);
 
 #ifdef WATER_MARK_ALG
 extern void* malloc(size_t num_bytes);
