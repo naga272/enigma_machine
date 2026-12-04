@@ -12,7 +12,7 @@ nop
 OEMIdentifier       db 'ENIGMAOS'
 BytesPerSector      dw 0x200
 SectorsPerCluster   db 0x80
-ReservedSectors     dw 200
+ReservedSectors     dw 256  ; 1-200 kernel, 255 SECTOR_CONFIG (config.h), poi la fat
 FATCopies           db 0x02
 RootDirEntries      dw 0x40
 NumSectors          dw 0x00
@@ -89,7 +89,7 @@ gdt_descriptor:
 [BITS 32]
 load32:
     mov eax, 1          ; comincia a leggere dal primo settore del disco
-    mov ecx, 134        ; NB: al variare delle dimensioni del kernel bisogna cambiare il valore di ecx
+    mov ecx, 200        ; NB: al variare delle dimensioni del kernel bisogna cambiare il valore di ecx
     mov edi, 0x0100000  ; carica i settori in ram a partire dall'indirizzo 0x0100000
     call ata_lba_read
 

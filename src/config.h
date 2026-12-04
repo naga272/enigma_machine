@@ -95,7 +95,12 @@ typedef unsigned short ushort;
 
 
 // filesystems
-#define SECTOR_CONFIG 134
+/*
+* disco (os.bin): settore 0 boot, 1-200 kernel (il boot ne legge 200, boot.asm),
+* 201-254 liberi, 255 configurazione della shell, da 256 la fat (ReservedSectors in boot.asm).
+* fuori dal kernel e da cio' che il boot carica in ram: scriverlo non tocca ne' l'uno ne' la fat
+*/
+#define SECTOR_CONFIG 255
 
 #define ENIGMAOS_SECTOR_SIZE 512
 
