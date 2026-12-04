@@ -4,7 +4,8 @@ UTILITIES = ./build/stdlib/stdlib.o ./build/string/string.o ./build/shell/comman
 SETUP = ./build/setup/setup.o ./build/markov/markov.o
 
 MASTER_IDT = ./build/idt/body_int/master/pit.o ./build/idt/body_int/master/input_keyboard.o
-SLAVE_IDT = ./build/idt/body_int/slave/rtc_orologio.o
+TIME = ./build/time/rtc/rtc.o ./build/time/tsc/tsc.o ./build/time/timer.o
+
 SYSCALL = ./build/idt/body_int/syscalls/syscall.o ./build/test_int80h.asm.o ./build/idt/body_int/syscalls/write/write.o ./build/idt/body_int/syscalls/reboot/reboot.o
 IDT = ./build/idt/idt.asm.o ./build/idt/idt.o $(MASTER_IDT) $(SLAVE_IDT) $(SYSCALL)
 
@@ -25,7 +26,7 @@ FAT16 = ./build/fs/fat/fat16.o
 
 TASK = ./build/gdt/gdt.asm.o ./build/gdt/gdt.o ./build/task/tss.asm.o ./build/task/task.o
 
-FILES = ./build/kernel.asm.o ./build/kernel.o $(TASK) $(HEAP) $(PAGING) $(UTILITIES) $(IDT) $(DISK) $(SETUP) $(PCI) ./build/io/io.asm.o ./build/enigma/enigma.o
+FILES = ./build/kernel.asm.o ./build/kernel.o $(TASK) $(HEAP) $(PAGING) $(UTILITIES) $(IDT) $(DISK) $(SETUP) $(PCI) $(TIME) ./build/io/io.asm.o ./build/enigma/enigma.o
 
 
 INCLUDES = -I./src
@@ -43,7 +44,9 @@ all: ./bin/boot.bin ./bin/kernel.bin
 	sudo umount /mnt/d
 ./bin/kernel.bin: $(FILES)
 	i686-elf-ld -g -relocatable $(FILES) -o ./build/kernelfull.o
-	i686-elf-gcc $(FLAGS) -T ./src/linker.ld -o ./bin/kernel.bin -ffreestanding -O0 -nostdlib ./build/kernelfull.o
+	i686-elf-gcc $(FLAGS) -T ./src/linker.ld -o ./bin/kernel.bin -ffreestanding -O0 -nostdlib ./build/kernelfull.o -lgcc
+	# il boot carica 200 settori (boot.asm): un kernel piu' grande arriverebbe monco in ram
+	@test $$(stat -c %s ./bin/kernel.bin) -le 102400 || { echo "kernel.bin supera i 200 settori letti dal boot"; rm -f ./bin/kernel.bin; exit 1; }
 
 
 iso: ./bin/os.bin
@@ -166,6 +169,9 @@ iso: ./bin/os.bin
 ./build/shell/command.o: ./src/utilities/shell/command.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/command.c -o ./build/shell/command.o
 
+./build/time/timer.o: ./src/utilities/time/timer.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/time/timer.c -o ./build/time/timer.o
+
 
 ./build/video/kprintf.o: ./src/utilities/video/kprintf.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/kprintf.c -o ./build/video/kprintf.o
@@ -187,8 +193,12 @@ iso: ./bin/os.bin
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/idt/body_int/master/input_keyboard.c -o ./build/idt/body_int/master/input_keyboard.o
 
 
-./build/idt/body_int/slave/rtc_orologio.o: ./src/utilities/idt/body_int/slave/rtc_orologio.c
-	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/idt/body_int/slave/rtc_orologio.c -o ./build/idt/body_int/slave/rtc_orologio.o
+./build/time/tsc/tsc.o: ./src/utilities/time/tsc/tsc.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/time/tsc/tsc.c -o ./build/time/tsc/tsc.o
+
+
+./build/time/rtc/rtc.o: ./src/utilities/time/rtc/rtc.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/time/rtc/rtc.c -o ./build/time/rtc/rtc.o
 
 
 ./build/idt/idt.asm.o: ./src/utilities/idt/idt.asm
@@ -269,6 +279,7 @@ link_tap0:
 run:
 	sudo qemu-system-x86_64 \
 		-hda ./bin/os.bin \
+		-rtc base=localtime \
 		-netdev user,id=n1 \
 		-device rtl8139,netdev=n1 \
 		-object filter-dump,id=f1,netdev=n1,file=packets.pcap \

@@ -17,6 +17,9 @@
 
 #define SIZE_COMMAND_SHELL 2048
 
+// tempi di ogni init all'avvio, senza shell (TIME_REQ in time/timer.h). make -B dopo averlo cambiato
+// #define DEBUG_BOOT
+
 typedef uint64_t u64;
 typedef int64_t i64;
 

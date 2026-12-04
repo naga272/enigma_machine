@@ -4,12 +4,11 @@
 #include "utilities/io/io.h"
 #include "utilities/stdlib/stdlib.h"
 #include "utilities/memory/heap/malloc.h"
-
-#define settings_video
 #include "utilities/idt/body_int/master/keyboard_layer.h"
+
 #include "utilities/video/video.h"
 #include "utilities/shell/command.h"
-#include "utilities/idt/body_int/slave/rtc_orologio.h"
+#include "utilities/time/rtc/rtc.h"
 
 
 MODULE_LICENSE("GPL-3.0");

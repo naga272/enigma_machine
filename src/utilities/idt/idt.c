@@ -13,9 +13,8 @@
 
 #include "utilities/idt/idt.h"
 #include "utilities/idt/body_int/master/pit.h"
-#include "utilities/idt/body_int/slave/rtc_orologio.h"
+#include "utilities/time/rtc/rtc.h"
 #include "utilities/idt/body_int/syscalls/syscall.h"
-#include "utilities/markov/markov.h"
 
 
 MODULE_LICENSE("GPL-3.0");
