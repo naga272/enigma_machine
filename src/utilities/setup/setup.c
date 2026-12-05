@@ -3,8 +3,10 @@
 #include "utilities/stdlib/stdlib.h"
 #include "utilities/string/string.h"
 #include "utilities/video/video.h"
+#include "utilities/video/kprintf.h"
 #include "utilities/disk/disk.h"
 #include "utilities/idt/idt.h"
+#include "utilities/idt/body_int/master/input_keyboard.h"
 #include "utilities/enigma/enigma.h"
 #include "utilities/book/book.h"
 

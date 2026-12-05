@@ -1,16 +1,22 @@
 #define OS_X_QEMU
-// #define DISPLAY_START_MSG
 
 #include "kernel.h"
-
 
 MODULE_LICENSE("GPL-3.0");
 MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("Entry point del kernel");
 
 
+extern void ethernet_recv(void);
+
+
+static struct paging_4gb_chunk *kernel_directory = 0;
+static struct book* b;
+
+
 O3 void init_shell()
 {
+    init_commands();
     uchar buf_config[512];
 
     disk_read_sector(SECTOR_CONFIG, 1, buf_config);
@@ -51,89 +57,143 @@ O3 ainline void trigger_BsOD()
 }
 
 
-O3 ainline void main()
+O3 ainline void check_arp_cache_status()
 {
-    CASE_CHAR_WRITTEN;
+    // il pit alza il flag ogni 60 secondi: negli altri giri non c'e' niente da fare
+    if (!entry_dict_arp_flag)
+        return;
 
-    render_time();
-    prevedi_markov();
+    entry_dict_arp_flag = 0;
+
+    for (u32 idx = 0; idx < arp_table_cache->cap; idx++) {
+        dict_slot_t* slot = &arp_table_cache->slots[idx];
+
+        if (slot->status != DICT_STATUS_LOCK)
+            continue;
+
+        // dopo i 6 byte del mac c'e' il tick in cui l'abbiamo visto: serve il valore
+        u32 last_seen;
+        memcpy(&last_seen, slot->val + 6, 4);
+
+        // eta' della voce (unsigned: giusta anche quando pit_ticks torna a 0)
+        if (pit_ticks - last_seen >= ARP_TICKS_LIMIT_ENTRY)
+            dict_del(arp_table_cache, slot->key);
+    }
 }
 
 
 O3 ainline void test_net()
 {
-    // i32 arp_send_request(struct pci_device* nic, u32 target_ip)
-    arp_send_request(&nics->dev[0], ip_to_u32(10, 0, 2, 2));
-
-    /*
+    // procedura per testare architettura TCP/IP
     u8 mac_out[6] = {0};
-    // i32 arp_recv(struct pci_device* nic, u32 target_ip)
 
     kprintf(
-        "risposta da arp_recv() -> %i\n",
-        arp_recv(
-            &nics->dev[0],
-            mac_out,
-            ip_to_u32(10, 0, 2, 2)
+        "risposta da arp_resolve() -> %i\n",
+        arp_resolve(&netifs[0], ip_to_u32(10, 0, 2, 2), mac_out)
+    );
+
+    kprintf(
+        "Mac ricevuto: %i:%i:%i:%i:%i:%i\n",
+        mac_out[0], mac_out[1], mac_out[2],
+        mac_out[3], mac_out[4], mac_out[5]
+    );
+
+    u8 icmp_echo[] = {
+        0x08, 0x00, 0xF7, 0xFD,
+        0x00, 0x01, 0x00, 0x01
+    };
+
+    kprintf(
+        "ipv4_send -> %i\n>>> ",
+        ipv4_send(
+            ip_to_u32(10, 0, 2, 2),
+            ICMP,
+            icmp_echo,
+            sizeof(icmp_echo)
         )
     );
-    */
+}
+
+
+O3 ainline void init_paging()
+{
+    // paging identity mapped (virt = phi_addr)
+    kernel_directory = paging_new_4gb(
+        PAGING_IS_WRITEABLE | PAGING_IS_PRESENT | PAGING_ACCESS_FROM_ALL
+    );
+
+    kernel_directory->switch_directory(kernel_directory);
+}
+
+
+O3 ainline void main()
+{
+    CASE_CHAR_WRITTEN;
+
+    check_arp_cache_status();
+    ethernet_recv();
+    render_time();
 }
 
 
 void kernel_main()
 {
     disable_interrupts();
-    
+    terminal_initialize(0x0F);
+
+    tsc_calibrate();
+
     // init gdt
-    gdt_init();
+    TIME_REQ(gdt_init);
 
     // inizializzazione heap
-    kheap_init();
+    TIME_REQ(kheap_init);
 
     // inizializzazione paging (identity mapped, virt=phi_addr)
-    kernel_directory = paging_new_4gb(
-        PAGING_IS_WRITEABLE | PAGING_IS_PRESENT | PAGING_ACCESS_FROM_ALL
-    );
-
-    kernel_directory->switch_directory(kernel_directory);
+    TIME_REQ(init_paging);
 
     // inizializzazione idt + settings hardware components
-    idt_init();
+    TIME_REQ(idt_init);
 
     // inizializzazione filesystem
-    fs_init();
+    TIME_REQ(fs_init);
 
     // inizializzazione disk
-    disk_search_and_init();
-
-    // predizione del prossimo interrupt del PIC
-    init_markov_model_idt();
+    TIME_REQ(disk_search_and_init);
 
     // initialize dats nella struct @t
-    rtc_get_time(&t);
+    TIME_REQ(rtc_get_time, &t);
 
     // inizializzazione pci
-    search_all_device_pci();
+    TIME_REQ(search_all_device_pci);
+
+    // inizializzazione gpu
+    TIME_REQ(init_gpu);
 
     // inizializzazione scheda di rete
-    init_scheda_rete();
+    TIME_REQ(init_scheda_rete);
+
+    // inizializzazione cache arp
+    TIME_REQ(init_arp_table_cache);
+
+    // inizializzazione comandi da terminale
+    TIME_REQ(init_commands);
+
+#ifdef DEBUG_BOOT
+    while (1)
+        asm volatile("hlt");
+#endif
 
     /*
-    === DIVISIONE PER ZERO TRIGGERA LA Blue Screen of the dead (per il meme) ===
+    === DIVISIONE PER ZERO TRIGGERA LA Blue Screen of the dead ===
     */
     // trigger_BsOD();
 
-    // test_int80h();
-
     // inizializzazione shell
     init_shell();
+    test_int80h();
 
-    init_commands();
-
-    test_net();
-
-    // init_gpu();
+    // test_net();
 
     while (1) {
         main();
