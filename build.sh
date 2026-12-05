@@ -1,6 +1,6 @@
 #/bin/bash
 
-rm ./tmp/os_iso/*
+rm -f ./tmp/os_iso/*
 
 
 export PREFIX="$HOME/opt/cross"

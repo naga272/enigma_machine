@@ -44,6 +44,7 @@ all: ./bin/boot.bin ./bin/kernel.bin
 	dd if=./bin/boot.bin >> ./bin/os.bin
 	dd if=./bin/kernel.bin >> ./bin/os.bin
 	dd if=/dev/zero bs=1048576 count=16 >> ./bin/os.bin
+	sudo mkdir -p /mnt/d
 	sudo mount -t vfat ./bin/os.bin /mnt/d
 	# Copy a file over
 	sudo cp ./config.con /mnt/d
@@ -335,7 +336,7 @@ link_tap0:
 run:
 	sudo qemu-system-x86_64 \
 		-monitor unix:/tmp/qemu-mon.sock,server,nowait \
-		-hda ~/tryk/enigma_machine/bin/os.bin \
+		-hda ./bin/os.bin \
 		-rtc base=localtime \
 		-netdev user,id=n1 \
 		-netdev user,id=n2,net=10.0.3.0/24 \
