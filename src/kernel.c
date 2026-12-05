@@ -191,7 +191,7 @@ void kernel_main()
 
     // inizializzazione shell
     init_shell();
-    test_int80h();
+    // test_int80h();
 
     // test_net();
 

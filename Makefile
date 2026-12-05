@@ -4,7 +4,7 @@ SHELL_COMMANDS = ./build/shell/reboot/reboot.o ./build/shell/quit/quit.o ./build
 
 UTILITIES = ./build/stdlib/stdlib.o ./build/string/string.o ./build/shell/command.o $(SHELL_COMMANDS) ./build/video/video.o ./build/video/kprintf.o ./build/atomic/atomic.o ./build/conversion/conversion.o ./build/patricia_tree/patricia_tree.o ./build/dict/dict.o
 
-SETUP = ./build/setup/setup.o ./build/markov/markov.o
+SETUP = ./build/setup/setup.o
 
 MASTER_IDT = ./build/idt/body_int/master/pit.o ./build/idt/body_int/master/input_keyboard.o
 TIME = ./build/time/rtc/rtc.o ./build/time/tsc/tsc.o ./build/time/timer.o
@@ -332,10 +332,10 @@ link_tap0:
 	sudo ip tuntap add dev tap0 mode tap user $USER
 	sudo ip link set tap0 up
 
-
 run:
 	sudo qemu-system-x86_64 \
-		-hda ./bin/os.bin \
+		-monitor unix:/tmp/qemu-mon.sock,server,nowait \
+		-hda ~/tryk/enigma_machine/bin/os.bin \
 		-rtc base=localtime \
 		-netdev user,id=n1 \
 		-netdev user,id=n2,net=10.0.3.0/24 \
@@ -344,7 +344,6 @@ run:
 		-object filter-dump,id=f1,netdev=n1,file=rtl8139.pcap \
 		-object filter-dump,id=f2,netdev=n2,file=e1000.pcap \
 		-vga std \
-		-device virtio-gpu-pci\
 		-d guest_errors,unimp
 
 wireshark:
