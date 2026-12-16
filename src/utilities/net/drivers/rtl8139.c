@@ -121,7 +121,7 @@ O3 ainline i32 send_rtl8139(struct pci_device* dev, void* data, u32 len)
         return -1;
 
     // la nic usa i 4 descrittori a turno: cur_tx e' quello che si aspetta
-    u32 i = rtl->cur_tx;
+    u32 i = rtl->ring.cur_tx;
     u32 tsd = rtl->io_base + TSD0 + 4 * i;
 
     // OWN = 1: la nic ha finito di leggere il buffer di questo slot
@@ -131,12 +131,12 @@ O3 ainline i32 send_rtl8139(struct pci_device* dev, void* data, u32 len)
             return -1;
     }
 
-    memcpy(rtl->tx_buffer[i], data, len);
+    memcpy(rtl->ring.tx_buffer[i], data, len);
 
     // scrivere la lunghezza azzera OWN e fa partire l'invio
     outl(tsd, len);
 
-    rtl->cur_tx = (i + 1) % NUM_TX_DESC;
+    rtl->ring.cur_tx = (i + 1) % NUM_TX_DESC;
 
     return len;
 }
@@ -169,14 +169,14 @@ O3 ainline void dump_regs_rtl8139(struct pci_device* dev)
     print_hex((u32) insw(rtl->io_base + 0x3A));
     print((uchar*) "\n");
     // RBSTART riletto dal registro (0x30): deve combaciare con
-    // l'indirizzo reale di rtl->rx_buffer. Se non combaciano,
+    // l'indirizzo reale di rtl->ring.rx_buffer. Se non combaciano,
     // la nic sta scrivendo (o tentando di scrivere) altrove.
     print((uchar*) "RBSTART reg: ");
     print_hex(insl(rtl->io_base + 0x30));
     print((uchar*) "\n");
 
     print((uchar*) "rx_buffer ptr: ");
-    print_hex((u32) rtl->rx_buffer);
+    print_hex((u32) rtl->ring.rx_buffer);
     print((uchar*) "\n");
 
     // RCR riletto (0x44): conferma che AAP/APM/AM/AB siano
@@ -221,7 +221,7 @@ O3 ainline void dump_regs_rtl8139(struct pci_device* dev)
     // + length dell'header del pacchetto).
     print((uchar*) "rx_buffer[0..31]: ");
     for (u8 i = 0; i < 32; i++) {
-        print_hex((u32) rtl->rx_buffer[i]);
+        print_hex((u32) rtl->ring.rx_buffer[i]);
         print((uchar*) " ");
     }
     print((uchar*) "\n");
@@ -243,11 +243,14 @@ O3 ainline i32 recv_rtl8139(struct pci_device* dev, void* out, u32 max_len)
     if (insb(rtl->io_base + CR) & 0x01)
         return 0;
 
-    u32 offset = rtl->cur_rx;
-    u8* rx_buf = rtl->rx_buffer;
+    u32 offset = rtl->ring.cur_rx;
+    u8* rx_buf = rtl->ring.rx_buffer;
 
-    u16 status = *(u16*) (rx_buf + offset);
-    u16 len    = *(u16*) (rx_buf + ((offset + 2) % RX_BUFFER));
+    // offset e' allineato a 4 e < RX_RING: l'header non e' mai spezzato
+    volatile rtl8139_rx_hdr_t* hdr = (volatile rtl8139_rx_hdr_t*) (rx_buf + offset);
+
+    u16 status = hdr->status;
+    u16 len    = hdr->length;
 
     if (!(status & RTL_RX_OK))
         return -1;
@@ -256,35 +259,28 @@ O3 ainline i32 recv_rtl8139(struct pci_device* dev, void* out, u32 max_len)
     if (status & (1 << 1))
         set_message_x_panic((uchar*) "recv status error");
 
-    u16 copy_len = (len > max_len) ? max_len : len;
+    // length comprende i 4 byte di crc: un frame valido ne ha almeno 4
+    if (len < 4 || len > 1518)
+        return -1;
 
-    u32 data_offset = (offset + 4);
+    // senza crc, come l'e1000 con SECRC
+    u16 frame_len = len - 4;
+    u16 copy_len = (frame_len > max_len) ? max_len : frame_len;
 
-    if (data_offset + len > RX_BUFFER) {
-        u32 first_part_len = RX_BUFFER - data_offset;
+    // con WRAP = 1 il frame e' contiguo anche se sfora il ring
+    memcpy(out, rx_buf + offset + 4, copy_len);
 
-        memcpy(out, rx_buf + data_offset, (first_part_len > copy_len) ? copy_len : first_part_len);
-        
-        if (copy_len > first_part_len)
-            memcpy(
-                (u8*) out + first_part_len,
-                rx_buf,
-                copy_len - first_part_len
-            );
-    } else {
-        memcpy(out, rx_buf + data_offset, copy_len);
-    }
+    // il prossimo header parte dopo header + frame + crc, allineato a 4
+    rtl->ring.cur_rx = (offset + len + 4 + 3) & ~3;
+    rtl->ring.cur_rx %= RX_RING;
 
-    rtl->cur_rx = (offset + len + 4 + 3) & ~3;
-    rtl->cur_rx %= RX_RING;
-
-    i32 capr_val = (i32) rtl->cur_rx - 16;
+    i32 capr_val = (i32) rtl->ring.cur_rx - 16;
     if (capr_val < 0)
         capr_val += RX_RING;
 
     outw(rtl->io_base + CAPR, (u16) capr_val);
     outw(rtl->io_base + 0x3E, 0x01);
-    return len;
+    return copy_len;
 }
 
 
@@ -294,14 +290,14 @@ O3 ainline void init_rx_buffer_rtl8139(struct pci_device* nic)
      RX Buffer:
     * 8192 + RX ring
     * 16   + alignment
-    * 1500 = max Ethernet frame
+    * 2048 = pad per il frame che sfora il ring (WRAP = 1)
     * ----
-    * 9708
+    * 10256
     */
     rtl8139_dev_t* rtl = (rtl8139_dev_t*) nic->priv;
 
     // comunicazione con l'rtl8139 di dove si trova il buffer rx in ram
-    outl(rtl->io_base + 0x30, (u32) rtl->rx_buffer);
+    outl(rtl->io_base + 0x30, (u32) rtl->ring.rx_buffer);
 
     // IMR a 0: nessun bit di ISR e' mascherato e' abilitato
     // a generare un IRQ fisico).
@@ -344,9 +340,9 @@ O3 ainline void init_tx_buffer_rtl8139(struct pci_device* nic)
     rtl8139_dev_t* rtl = (rtl8139_dev_t*) nic->priv;
 
     for (u32 i = 0; i < NUM_TX_DESC; i++)
-        outl(rtl->io_base + TSAD0 + 4 * i, (u32) rtl->tx_buffer[i]);
+        outl(rtl->io_base + TSAD0 + 4 * i, (u32) rtl->ring.tx_buffer[i]);
 
-    rtl->cur_tx = 0;
+    rtl->ring.cur_tx = 0;
 }
 
 
@@ -386,7 +382,7 @@ O3 void init_rtl8139(struct pci_device* device)
     device->priv = (void*) rtl8139;
 
     rtl8139->io_base = (u32) device->bar[0].addr;
-    rtl8139->cur_rx = 0;
+    rtl8139->ring.cur_rx = 0;
 
     insert_mac_addr_in_struct(rtl8139);
 

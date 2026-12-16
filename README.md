@@ -22,14 +22,31 @@ Questo sistema operativo è un omaggio all'enigma della seconda guerra mondiale,
 - Input utente tramite interfaccia a linea di comando testuale.
 - Algoritmo di cifratura fedele alla logica Enigma.
 - Interfaccia interattiva minimale.
+- Stack di rete scritto da zero: driver per le schede rtl8139 ed e1000, ARP, IPv4 con tabella di routing e ICMP (ping).
 
 ## Funzionalità aggiuntive
 
 Ho aggiunto dei comandi base:
 - `QUIT`: spegne la macchina
-- `RELOAD`: riavviare la macchina
+- `REBOOT`: riavvia la macchina
 - `CLS`: pulisce la CLI
 - `IFCONFIG`: mostra informazioni riguardo le schede di rete presenti
+- `PING a.b.c.d`: controlla se un host è raggiungibile
+- `ARPTABLE`: mostra la cache ARP
+- `GPUINFO`: mostra informazioni sulle GPU presenti
+
+## Rete
+
+EnigmaOS trova le schede di rete sul bus PCI, le gestisce con un'interfaccia comune ai driver e comunica con altri host tramite ARP, IPv4 e ICMP.
+
+| Livello   | Implementato    |
+|-----------|-----------------|
+| Internet  | IPv4, ICMP      |
+| Data link | ARP, RARP, driver rtl8139 ed e1000 |
+
+L'obiettivo è far comunicare due macchine EnigmaOS scambiando messaggi cifrati. UDP e TCP sono ancora da implementare.
+
+La spiegazione completa, dalla scansione PCI al ping, è nella [documentazione della rete](src/utilities/net/README.md).
 
 ## Requisiti
 
@@ -43,8 +60,8 @@ Ho aggiunto dei comandi base:
 ## Come Compilare ed Eseguire
 
 ```bash
-# passare permessi a build.sh per poter compilare 
-sudo chmod 777 ./build.sh && ./build.sh
+# rende eseguibile build.sh e compila
+chmod +x ./build.sh && ./build.sh
 # esegue qemu
 make run
 ```

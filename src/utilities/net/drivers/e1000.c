@@ -32,8 +32,7 @@ O3 ainline void e1000_write(e1000_dev_t* e1000, u32 reg, u32 val)
 
 O3 ainline void e1000_delay(u32 us)
 {
-    // una scrittura sulla porta 0x80 (codici post) dura circa 1 us:
-    // linux la usa per i ritardi brevi
+    // una scrittura sulla porta 0x80 (codici post) dura circa 1 us
     for (u32 i = 0; i < us; i++)
         outb(0x80, 0);
 }
@@ -131,6 +130,7 @@ O3 ainline void init_rx_buffer_e1000(struct pci_device* nic)
     * la scheda ci scrive il frame via dma e poi mette DD nello status
     */
     e1000_dev_t* e1000 = (e1000_dev_t*) nic->priv;
+    e1000_desc_t *desc = (e1000_desc_t*) &e1000->desc;
     u8* mac = e1000->mac;
 
     // filtro unicast: il nostro mac con AV = 1. prima RAL e poi RAH (manuale 13.5.3)
@@ -145,20 +145,21 @@ O3 ainline void init_rx_buffer_e1000(struct pci_device* nic)
     for (u32 i = 0; i < 128; i++)
         e1000_write(e1000, E1000_MTA + 4 * i, 0);
 
-    // paging identity mapped: l'indirizzo dell'array e' gia' quello fisico
     for (u32 i = 0; i < E1000_NUM_RX_DESC; i++) {
-        e1000->rx_desc[i].addr = (u32) e1000->rx_buffer[i];
-        e1000->rx_desc[i].status = 0;
+        volatile e1000_rx_desc_t *rx_desc = &desc->rx_desc[i];
+
+        rx_desc->addr = (u32) desc->rx_buffer[i];
+        rx_desc->status = 0;
     }
 
-    e1000_write(e1000, E1000_RDBAL, (u32) e1000->rx_desc);
+    e1000_write(e1000, E1000_RDBAL, (u32) desc->rx_desc);
     e1000_write(e1000, E1000_RDBAH, 0);
-    e1000_write(e1000, E1000_RDLEN, sizeof(e1000->rx_desc));
+    e1000_write(e1000, E1000_RDLEN, sizeof(desc->rx_desc));
 
     // testa sul primo, coda sull'ultimo: la scheda puo' riempire tutti i descrittori tranne uno
     e1000_write(e1000, E1000_RDH, 0);
     e1000_write(e1000, E1000_RDT, E1000_NUM_RX_DESC - 1);
-    e1000->cur_rx = 0;
+    desc->cur_rx = 0;
 
     // broadcast (richieste arp), buffer da 2048 (BSIZE = 00), crc tolto. EN lo accende power_on
     e1000_write(e1000, E1000_RCTL, E1000_RCTL_BAM | E1000_RCTL_SECRC);
@@ -172,21 +173,23 @@ O3 ainline void init_tx_buffer_e1000(struct pci_device* nic)
     * DD = 1 su tutti: all'inizio sono tutti liberi
     */
     e1000_dev_t* e1000 = (e1000_dev_t*) nic->priv;
-
+    e1000_desc_t* desc = &e1000->desc;
+ 
     for (u32 i = 0; i < E1000_NUM_TX_DESC; i++) {
-        e1000->tx_desc[i].addr = (u32) e1000->tx_buffer[i];
-        e1000->tx_desc[i].cmd = 0;
-        e1000->tx_desc[i].status = E1000_TXD_DD;
+        volatile e1000_tx_desc_t* tx_desc = &desc->tx_desc[i];
+        tx_desc->addr = (u32) desc->tx_buffer[i];
+        tx_desc->cmd = 0;
+        tx_desc->status = E1000_TXD_DD;
     }
 
-    e1000_write(e1000, E1000_TDBAL, (u32) e1000->tx_desc);
+    e1000_write(e1000, E1000_TDBAL, (u32) desc->tx_desc);
     e1000_write(e1000, E1000_TDBAH, 0);
-    e1000_write(e1000, E1000_TDLEN, sizeof(e1000->tx_desc));
+    e1000_write(e1000, E1000_TDLEN, sizeof(desc->tx_desc));
 
-    // testa = coda: niente da inviare
+    // testa = coda -> niente da inviare
     e1000_write(e1000, E1000_TDH, 0);
     e1000_write(e1000, E1000_TDT, 0);
-    e1000->cur_tx = 0;
+    desc->cur_tx = 0;
 
     // frame corti allungati a 64 byte, collisioni per il full duplex. EN lo accende power_on
     e1000_write(e1000, E1000_TCTL, E1000_TCTL_PSP | E1000_TCTL_CT | E1000_TCTL_COLD);
@@ -221,8 +224,8 @@ O3 ainline i32 send_e1000(struct pci_device* nic, void* data, u32 len)
         return -1;
 
     // la scheda usa i descrittori in ordine: cur_tx e' il prossimo
-    u32 i = e1000->cur_tx;
-    volatile e1000_tx_desc_t* desc = &e1000->tx_desc[i];
+    u32 i = e1000->desc.cur_tx;
+    volatile e1000_tx_desc_t* desc = &e1000->desc.tx_desc[i];
 
     // DD = 1: la scheda ha finito con il frame che c'era prima in questo descrittore
     u32 timeout = 1000000;
@@ -231,15 +234,15 @@ O3 ainline i32 send_e1000(struct pci_device* nic, void* data, u32 len)
             return -1;
     }
 
-    memcpy(e1000->tx_buffer[i], data, len);
+    memcpy(e1000->desc.tx_buffer[i], data, len);
 
     desc->length = (u16) len;
     desc->cmd = E1000_TXD_EOP | E1000_TXD_IFCS | E1000_TXD_RS;
     desc->status = 0;
 
     // spostare la coda fa partire l'invio: la scheda manda i descrittori fino a TDT escluso
-    e1000->cur_tx = (i + 1) % E1000_NUM_TX_DESC;
-    e1000_write(e1000, E1000_TDT, e1000->cur_tx);
+    e1000->desc.cur_tx = (i + 1) % E1000_NUM_TX_DESC;
+    e1000_write(e1000, E1000_TDT, e1000->desc.cur_tx);
 
     return len;
 }
@@ -257,8 +260,8 @@ O3 ainline i32 recv_e1000(struct pci_device* nic, void* out, u32 max_len)
         return -1;
 
     for (;;) {
-        u32 i = e1000->cur_rx;
-        volatile e1000_rx_desc_t* desc = &e1000->rx_desc[i];
+        u32 i = e1000->desc.cur_rx;
+        volatile e1000_rx_desc_t* desc = &e1000->desc.rx_desc[i];
 
         // DD = 0: la scheda non ha ancora riempito questo descrittore
         if (!(desc->status & E1000_RXD_DD))
@@ -270,11 +273,11 @@ O3 ainline i32 recv_e1000(struct pci_device* nic, void* out, u32 max_len)
         u8 ok = (desc->status & E1000_RXD_EOP) && !desc->errors && len <= max_len;
 
         if (ok)
-            memcpy(out, e1000->rx_buffer[i], len);
+            memcpy(out, e1000->desc.rx_buffer[i], len);
 
         // il descrittore torna alla scheda: diventa la nuova coda
         desc->status = 0;
-        e1000->cur_rx = (i + 1) % E1000_NUM_RX_DESC;
+        e1000->desc.cur_rx = (i + 1) % E1000_NUM_RX_DESC;
         e1000_write(e1000, E1000_RDT, i);
 
         if (ok)
@@ -305,8 +308,8 @@ O3 void init_e1000(struct pci_device* device)
     // bar0 e' una finestra mmio da 128 kb
     // con il paging identity mapped l'indirizzo si usa cosi' com'e'
     e1000->mmio = (volatile u8*) (u32) device->bar[0].addr;
-    e1000->cur_rx = 0;
-    e1000->cur_tx = 0;
+    e1000->desc.cur_rx = 0;
+    e1000->desc.cur_tx = 0;
 
     insert_mac_addr_in_struct_e1000(e1000);
 

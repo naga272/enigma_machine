@@ -54,16 +54,42 @@
 
 #define RX_RING 8192
 #define ALIGNMENT 16 
-#define MAXETHFRM 1500
-#define RX_BUFFER (RX_RING + ALIGNMENT + MAXETHFRM)
+// con WRAP = 1 il frame che sfora il ring continua qui: 2048 come linux
+#define RX_WRAP_PAD 2048
+#define RX_BUFFER (RX_RING + ALIGNMENT + RX_WRAP_PAD)
 #define TX_BUFFER 2048
 
 #define TCR_LOOPBACK ((1 << 17) | (1 << 18))
+
+
+// header che la scheda scrive davanti a ogni frame nel ring rx
+typedef struct rtl8139_rx_hdr {
+    u16 status;
+    u16 length;     // include i 4 byte di crc
+} __attribute__((packed)) rtl8139_rx_hdr_t;
+
+
+// i descrittori tx sono registri (TSAD/TSD): in ram restano solo i buffer
+typedef struct rtl8139_ring {
+    u32 cur_tx;             // prossimo slot tx (0..3)
+    u32 cur_rx;             // offset in byte nel ring rx, non un indice
+    u8 tx_buffer[NUM_TX_DESC][TX_BUFFER] __attribute__((aligned(16)));
+    u8 rx_buffer[RX_BUFFER] __attribute__((aligned(16)));
+} rtl8139_ring_t;
+
 
 /*
 * struct incapsulata da pci_device
 * pci_device->priv = (void*) struct rtl8139_device
 */
+typedef struct rtl8139_device {
+    u32 io_base;            // bar0: porte i/o
+    u8 mac[6];
+    rtl8139_ring_t ring;
+} rtl8139_dev_t;
+
+
+/*
 typedef struct rtl8139_device {
     u32 io_base;
     u8 mac[6];
@@ -72,7 +98,7 @@ typedef struct rtl8139_device {
     u8 tx_buffer[NUM_TX_DESC][TX_BUFFER] __attribute__((aligned(16)));
     u8 rx_buffer[RX_BUFFER] __attribute__((aligned(16)));
 } rtl8139_dev_t;
-
+*/
 
 void init_rtl8139(struct pci_device*);
 extern void init_rtl8139(struct pci_device*);

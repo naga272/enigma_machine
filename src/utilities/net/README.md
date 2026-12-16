@@ -2,36 +2,39 @@
 
 ### Indice
 
-- [Descrizione](#descrizione)
-- [Requirements (minimo)](#requirements-minimo)
-- [Architettura rete (protocolli implementati)](#architettura-rete-protocolli-implementati)
-- [Architettura tcp/ip (protocolli implementati)](#architettura-tcpip-protocolli-implementati)
-- [1. Livello Fisico](#1-livello-fisico)
-  - [Come collegare i driver alla struct pci_device](#come-collegare-i-driver-alla-struct-pci_device)
-  - [vsend e vrecv](#vsend-e-vrecv)
-  - [riassunto](#riassunto)
-- [2. Livello Ethernet](#2-livello-ethernet)
-  - [Architettura](#architettura)
-  - [netif e configurazione (net.con)](#netif-e-configurazione-netcon)
-  - [Come funzionano i pacchetti a livello ethernet](#come-funzionano-i-pacchetti-a-livello-ethernet)
-  - [Ricezione dei frame](#ricezione-dei-frame)
-  - [ARP](#protocollo-arp)
-    - [Cache ARP](#cache-arp)
-    - [Risolvere un ip: arp_resolve()](#risolvere-un-ip-arp_resolve)
-    - [Pacchetti ricevuti: arp_handle()](#pacchetti-ricevuti-arp_handle)
-  - [RARP](#protocollo-rarp)
-- [3. Livello Internet](#3-livello-internet)
-  - [Schema del livello 3](#schema-del-livello-3)
-  - [Header IPv4](#header-ipv4)
-  - [Checksum](#checksum)
-  - [Tabella di routing](#tabella-di-routing)
-  - [Invio: ipv4_send()](#invio-ipv4_send)
-  - [Ricezione: ipv4_dispatcher()](#ricezione-ipv4_dispatcher)
-  - [Protocollo ICMP](#protocollo-icmp)
-  - [Comando PING](#comando-ping)
-  - [Limiti attuali](#limiti-attuali)
-- [Link utili](#link-utili)
-- [Author](#author)
+- [Kernel network](#kernel-network)
+    - [Indice](#indice)
+    - [Descrizione](#descrizione)
+    - [Requirements (minimo)](#requirements-minimo)
+  - [Architettura rete (obiettivo)](#architettura-rete-obiettivo)
+  - [Architettura tcp/ip (protocolli implementati)](#architettura-tcpip-protocolli-implementati)
+  - [1. Driver e schede di rete](#1-driver-e-schede-di-rete)
+    - [1.1 Ottenere i dispositivi collegati al pci](#11-ottenere-i-dispositivi-collegati-al-pci)
+    - [Come collegare i driver alla struct pci\_device](#come-collegare-i-driver-alla-struct-pci_device)
+    - [vsend e vrecv](#vsend-e-vrecv)
+    - [Riassunto](#riassunto)
+  - [2. Livello Ethernet](#2-livello-ethernet)
+    - [Architettura](#architettura)
+    - [netif e configurazione (net.con)](#netif-e-configurazione-netcon)
+    - [Come funzionano i pacchetti a livello ethernet](#come-funzionano-i-pacchetti-a-livello-ethernet)
+    - [Ricezione dei frame](#ricezione-dei-frame)
+    - [Protocollo ARP](#protocollo-arp)
+      - [Cache ARP](#cache-arp)
+      - [Risolvere un ip: arp\_resolve()](#risolvere-un-ip-arp_resolve)
+      - [Pacchetti ricevuti: arp\_handle()](#pacchetti-ricevuti-arp_handle)
+    - [Protocollo RARP](#protocollo-rarp)
+  - [3. Livello Internet](#3-livello-internet)
+    - [Schema del livello 3](#schema-del-livello-3)
+    - [Header IPv4](#header-ipv4)
+    - [Checksum](#checksum)
+    - [Tabella di routing](#tabella-di-routing)
+    - [Invio: ipv4\_send()](#invio-ipv4_send)
+    - [Ricezione: ipv4\_dispatcher()](#ricezione-ipv4_dispatcher)
+    - [Protocollo ICMP](#protocollo-icmp)
+    - [Comando PING](#comando-ping)
+    - [Limiti attuali](#limiti-attuali)
+  - [**link utili**](#link-utili)
+    - [Author](#author)
 
 ### Descrizione
 
@@ -42,14 +45,13 @@ L'idea sostanziale in questo progetto e' di far comunicare due macchine enigmaOs
 - Inizializzato e configurato il pic (sia master che slave)
 - Heap memory (algoritmo slab allocator, sconsiglio vivamente waterMarker)
 - Paging memory (`virt addr` = `physical addr` per semplicita', bisogna fare la mappatura dei rx e tx buffer su indirizzi fisici.)
-- Devi modificare il Makefile (l'esecuzione del comando di qemu) in questo modo:
-
+- QEMU con le due schede di rete. Il comando è già nel Makefile (`make run`):
 
 ```Makefile
 run:
-	sudo ~/qemu-src/build/qemu-system-x86_64 \
+	sudo qemu-system-x86_64 \
 		-monitor unix:/tmp/qemu-mon.sock,server,nowait \
-		-hda ~/tryk/enigma_machine/bin/os.bin \
+		-hda ./bin/os.bin \
 		-rtc base=localtime \
 		-netdev user,id=n1 \
 		-netdev user,id=n2,net=10.0.3.0/24 \
@@ -61,9 +63,9 @@ run:
 		-d guest_errors,unimp
 ```
 
-## Architettura rete (protocolli implementati)
+## Architettura rete (obiettivo)
 
-L'architettura finale del progetto è la seguente:
+Questo è l'obiettivo finale del progetto. Per ora sono implementati i driver, ARP, RARP, IPv4 e ICMP: TCP e lo scambio di messaggi cifrati tra le due macchine sono ancora da fare.
 
 ```txt
                internet
@@ -94,16 +96,19 @@ EnigmaOS 1   <----   TCP e    ---->  EnigmaOS 2
 | Transport   | Comunicazione tra processi  |                         |
 | Internet    | Routing tra reti            |       ICMP, ipv4        |
 | Data link   | Consegna locale             |       ARP, RARP         |
-| Fisico      | Trasmissione (driver)       |     rtl8139, e1000      |
+| Data link   | drivers                     |       rtl8139, e1000    |
+| Fisico      | Segnali sul cavo            |   (hardware della nic)  |
 
 ---
 
-## 1. Livello Fisico
+## 1. Driver e schede di rete
 
 Ogni nic (network interface controller) ha un suo modo di funzionare.
 Quindi bisogna creare un driver per ogni nic.
 
-La mia idea è di collezionare dal pci tutte le schede di rete, identificarle (tramite id) e gestirle tramite un'unica interfaccia di chiamate.
+La mia idea è di collezionare dal pci tutte le schede di rete, identificarle (tramite id) e gestirle tramite un'unica interfaccia di chiamate. Questa interfaccia è un'astrazione dei driver: chi sta sopra usa le stesse chiamate per qualsiasi scheda.
+
+NB: il livello fisico vero e proprio (segnali, cavi) è gestito dall'hardware della scheda. Qui si parla dei driver, cioè della parte software del livello data link che scambia i frame con la nic.
 
 ```txt
              ...
@@ -112,19 +117,165 @@ La mia idea è di collezionare dal pci tutte le schede di rete, identificarle (t
           /          \
      driver          driver
    nic rtl8139      nic e1000
+
+             ...
+              |
+       virtual recv(nic)
+          /          \
+     driver          driver
+   nic rtl8139      nic e1000
 ```
 
 Vantaggi di questo approccio:
 
-- Tutte le schede di rete viste dai livelli superiori vengono trattate ugualmente (a prescindere dal produttore). Chi lavora a livello ethernet, internet, applicazione non gli serve conoscere in dettaglio i driver di ogni singola scheda di rete, tutto passa da vsend() e vrecv().
+- Tutte le schede di rete viste dai livelli superiori vengono trattate ugualmente (a prescindere dal produttore). Chi lavora a livello ethernet, internet, applicazione non ha bisogno di conoscere in dettaglio i driver di ogni singola scheda di rete: tutto passa da `vsend_nic()` e `vrecv_nic()`.
 
 - La sequenza di avvio e' scritta una volta sola. L'ordine reset, buffer RX, buffer TX e accensione lo decide net.c per tutte le schede; il driver fornisce solo i passi specifici del chip.
 
 - Gli strumenti sono generici: funzioni come ifconfig mostrano nome, produttore, MAC e IP di qualsiasi scheda con le stesse funzioni, senza conoscerne il modello.
 
-Esempio pratico:
+### 1.1 Ottenere i dispositivi collegati al pci
 
-La `struct pci_device` è formata nel seguente modo:
+Per ottenere i dispositivi si usano i registri del PCI e si registrano le risposte tramite porte I/O:
+
+Per poter interrogare i registri del PCI dobbiamo prima creare le porte I/O, così la cpu può fare delle query al PCI e ottenere delle risposte:
+
+```nasm
+; file utilities/io/io.asm
+
+section .asm
+
+; ricevo informazioni dall'hardware
+; u32 insl(u16 port);
+insl: push ebp
+    mov ebp, esp
+
+    xor eax, eax
+    mov edx, [ebp + 8]
+    in eax, dx
+
+    pop ebp
+    ret
+
+
+; mando dati all'hardware
+; void outl(u16 port, u32 value);
+outl: push ebp
+    mov ebp, esp
+
+    mov eax, [ebp + 12]
+    mov edx, [ebp + 8]
+    out dx, eax
+
+    pop ebp
+    ret
+```
+
+La struttura del pci:
+
+- è formato da 256 bus.
+- Ogni bus è formato da 32 slot (quindi 32 possibili dispositivi).
+- Ogni dispositivo può avere fino a 8 funzioni (da 0 a 7).
+
+La struttura del registro del PCI:
+
+![pci](./img/pci_config_space.png)
+
+Ogni funzione di un dispositivo ha uno spazio di configurazione di 256 byte. I primi 64 sono l'header standard dello schema: ogni riga è un registro da 32 bit e il numero a destra è l'offset da passare a `pci_read32()`.
+
+Lo schema mostra l'header di tipo 0, quello dei dispositivi normali (nic, gpu, ...). I bridge PCI-PCI usano il tipo 1, che cambia da 0x10 in poi.
+
+I campi usati da enigmaOS sono in **grassetto**:
+
+| Offset | Bit   | Campo               | Descrizione |
+|--------|-------|---------------------|-------------|
+| 0x00   | 15-0  | **Vendor ID**       | produttore dell'hardware (0x10EC = Realtek, 0x8086 = Intel). 0xFFFF = nessun dispositivo |
+| 0x00   | 31-16 | **Device ID**       | modello del dispositivo, scelto dal produttore (0x8139 = rtl8139, 0x100E = e1000) |
+| 0x04   | 15-0  | **Command**         | accende le funzioni del dispositivo sul bus (bit spiegati sotto) |
+| 0x04   | 31-16 | Status              | eventi ed errori del bus. Il bit 4 dice se Cap. Pointer è valido |
+| 0x08   | 7-0   | Revision ID         | revisione del chip |
+| 0x08   | 31-8  | **Class Code**      | tipo di dispositivo, diviso in tre byte: classe (31-24), sottoclasse (23-16), Prog IF (15-8). Classe 0x02 e sottoclasse 0x00 = scheda ethernet |
+| 0x0C   | 7-0   | Cache Line Size     | dimensione della linea di cache, in parole da 4 byte |
+| 0x0C   | 15-8  | Latency Timer       | per quanti cicli di clock il dispositivo può tenere il bus |
+| 0x0C   | 23-16 | **Header Type**     | bit 6-0: formato dell'header (0 = normale, 1 = bridge PCI-PCI). Bit 7 set a 1 se il dispositivo ha più funzioni |
+| 0x0C   | 31-24 | BIST                | avvio e risultato dell'autotest, se il dispositivo lo supporta |
+| 0x10-0x24 | 31-0 | **Base Address Registers** | 6 registri (BAR0-BAR5): dicono dove si trovano i registri del dispositivo (spiegati sotto) |
+| 0x28   | 31-0  | Cardbus CIS Pointer | usato solo dalle schede CardBus (vecchi portatili) |
+| 0x2C   | 15-0  | Subsystem Vendor ID | produttore della scheda, che può essere diverso da quello del chip |
+| 0x2C   | 31-16 | Subsystem ID        | modello della scheda |
+| 0x30   | 31-0  | Expansion ROM Base Address | indirizzo della ROM della scheda (es. il codice per l'avvio da rete) |
+| 0x34   | 7-0   | Cap. Pointer        | offset della prima voce nella lista delle funzionalità aggiuntive (es. MSI, power management) |
+| 0x34, 0x38 | - | Reserved            | non usati |
+| 0x3C   | 7-0   | Interrupt Line      | IRQ assegnato dal firmware. Il dispositivo non lo usa: è un'informazione per il sistema operativo |
+| 0x3C   | 15-8  | Interrupt Pin       | pin usato per gli interrupt (0 = nessuno, 1 = INTA#, ..., 4 = INTD#) |
+| 0x3C   | 23-16 | Min Gnt.            | per quanto tempo il dispositivo vorrebbe tenere il bus, in unità da 250 ns |
+| 0x3C   | 31-24 | Max Lat.            | ogni quanto il dispositivo vorrebbe accedere al bus, in unità da 250 ns |
+
+**Command**: `pci_enable_device()` accende questi bit:
+
+| Bit | Nome         | Significato |
+|-----|--------------|-------------|
+| 0   | I/O Space    | il dispositivo risponde alle porte I/O (`in` / `out`) |
+| 1   | Memory Space | il dispositivo risponde agli accessi in memoria (MMIO). Si accende solo se c'è un BAR di memoria assegnato |
+| 2   | Bus Master   | il dispositivo può leggere e scrivere la RAM da solo (DMA). Senza questo bit la nic non può usare i buffer RX e TX |
+
+**BAR**: i bit bassi dicono di che tipo è, gli altri contengono l'indirizzo. Li legge `pci_read_bars()`:
+
+| Bit 0 | Tipo    | Indirizzo   | Accesso                      | Esempio |
+|-------|---------|-------------|------------------------------|---------|
+| 1     | I/O     | `bar & ~0x3` | porte, con `insb()` / `outb()` | rtl8139 |
+| 0     | memoria | `bar & ~0xF` | puntatore (MMIO)             | e1000   |
+
+Nei BAR di memoria i bit 2-1 dicono se l'indirizzo è a 32 bit (00) o a 64 bit (10). Un BAR a 64 bit occupa due registri: il successivo contiene i 32 bit alti.
+
+Logica:
+
+- La cpu chiede "Dammi i 32 bit del registro `offset` del dispositivo bus=x, slot=y, func=z" scrivendo su `CONFIG_ADDRESS` con `outl()`.
+- Il pci risponde "Ecco il valore di quel registro" e la cpu lo legge da `CONFIG_DATA` con `insl()`.
+
+Per sapere se uno slot è occupato si legge il registro 0x00: i 16 bit bassi sono il Vendor ID.
+Se valgono 0xFFFF lo slot è vuoto e si scarta, altrimenti è presente un dispositivo e va identificato.
+
+Traducendo questo in codice C:
+
+```c
+// gate per quale device PCI interrogare
+#define CONFIG_ADDRESS 0xCF8
+
+// gate per ottenere il risultato dell'interrogazione a CONFIG_ADDRESS
+#define CONFIG_DATA 0xCFC
+
+
+O3 ainline u32 pci_read32(u8 bus, u8 slot, u8 func, u8 offset)
+{
+    /*
+    * Costruzione indirizzo PCI:
+    * bit 31:
+    *    1 = abilita PCI config access
+    * bus << 16:
+    *    scelta del bus PCI
+    * slot << 11:
+    *    quale device sul bus
+    * func << 8:
+    *    sotto-funzione del device (multi-function devices)
+    * offset & 0xFC:
+    *    registro interno del device (allineamento 4 byte)
+    */
+    u32 address;
+
+    address = (u32) (1 << 31)         |
+        ((u32) bus  << 16)            |
+        ((u32) slot << 11)            |
+        ((u32) func << 8)             |
+        ((u32) (offset & 0xFC));
+
+    outl(CONFIG_ADDRESS, address);
+    return insl(CONFIG_DATA);
+}
+
+```
+
+La `struct pci_device` ha il compito di collezionare le informazioni del dispositivo:
 
 ```C
 
@@ -134,12 +285,27 @@ struct pci_bar {
     u8 is64;
 };
 
-
+/*
+* al posto di scannerizzare tutto PCI ogni volta quando devo prendere
+* un dispositivo, scansioni una volta sola e me lo metto da parte
+*
+* struct pci_device:
+*  @bus -> quale bus del pci    // asse x
+*  @slot -> idx device          // asse y
+*  @func -> idx func device     // asse z
+*
+*  @vendor -> identificativo del produttore hardware
+*  @device -> device id (modello specifico del dispositivo)
+*  @class_code -> categoria generale hardware (nic)
+*  @subclass -> sottocategoria specifica del dispositivo (ethernet controller, )
+*  @priv -> ptr a struct con caratteristiche specifiche del device
+*  @priv_method -> metodi usabili sul device
+*/
 struct pci_device {
     u16 bus;
     u8 slot;
     u8 func;
-    
+
     u16 vendor;
     u16 device;
 
@@ -156,13 +322,71 @@ struct pci_device {
 
 La `struct pci_device` descrive l'hardware così come lo trova la scansione PCI: posizione sul bus, vendor, device, BAR e driver collegato.
 
-Sono proprietà fisiche, e la struct è la stessa per qualunque dispositivo PCI, quindi nic, gpu, msc, ....
+Sono proprietà fisiche, e la struct è la stessa per qualunque dispositivo PCI (nic, gpu, msc, ...)
+
+L'idea quindi è di creare degli array dinamici di struct pci_device che ci consentono di collezionare e separare i tipi di dispositivi:
 
 ```c
+struct virt_pci_dev {
+    struct pci_device *dev;
+    size_t tot_num_device;
+};
+
+/* pci controller device struct */
+typedef struct virt_pci_dev pci_dev_list_t;
+
+// liste dei device trovati, definite in pci.c
+extern pci_dev_list_t* gpus;        // gpu
+extern pci_dev_list_t* nics;        // network interface controller
+extern pci_dev_list_t* massStocs;   // mass storage controller
+extern pci_dev_list_t* brcs;        // bridge controller
+```
+
+Per distinguerli si usa la class_code del dispositivo
+
+```c
+pci_dev_list_t* dynamic_insert_in_struct(pci_dev_list_t* array, struct pci_device *dev)
+{
+    /*
+    * Per evitare di scrivere questo codice per tutte le funzioni dei vari dispositiv,
+    * ho deciso di astrarre.
+    * */
+    if (array == NULL) {
+        array = kmalloc(sizeof(pci_dev_list_t));
+
+        if (!array)
+            set_message_x_panic((uchar*) "Error alloc in dynamic_insert_in_struct (nic == null)");
+
+        array->dev = kmalloc(sizeof(struct pci_device));
+        array->tot_num_device = 0;
+    } else {
+        array->dev = krealloc(
+            array->dev,
+            array->tot_num_device * sizeof(struct pci_device),
+            (array->tot_num_device + 1) * sizeof(struct pci_device)
+        );
+    }
+
+    if (!array->dev)
+        set_message_x_panic((uchar*) "Error realloc in dynamic_insert_in_struct (nic == null)");
+
+    array->dev[array->tot_num_device] = *dev;
+    array->tot_num_device++;
+    return array;
+}
+
+
+#define DEV_UNKNOW 0x00
+#define MASS_STOCS 0x01
+#define MASS_NICS 0x02
+#define MASS_GPUS 0x03
+#define MASS_BRCS 0x06
+
+
 O3 ainline void pci_memorize_device(struct pci_device *dev)
 {
     /*
-    *  classi:
+    *  class_code:
     *      0x01 -> Mass Storage Controller
     *      0x02 -> Network Controller
     *      0x03 -> Display Controller
@@ -182,36 +406,60 @@ O3 ainline void pci_memorize_device(struct pci_device *dev)
             break;
         case MASS_BRCS:
             brcs = dynamic_insert_in_struct(brcs, dev);
-            break;    
+            break;
         default:
             return;
     }
 }
 ```
 
-Ogni lista di dispositivi è stata progettata per contenere i ptr a struct e il numero totale di dispositivi:
+Tramite la funzione `search_all_device_pci` scorriamo per tutti i dispositivi collegati al pci, e per ogni slot collegato si colleziona le informazioni del dispositivo in pci_device.
 
-```C
-// lista di ogni tipo di dispositivo trovato tramite il pci
-struct virt_pci_dev {
-    struct pci_device *dev;
-    size_t tot_num_device;
-};
+```c
+#define PCI_NONE 0xFFFF
+#define PCI_SLOT_FREE(vendor) (vendor == PCI_NONE)
 
+void search_all_device_pci()
+{
+    for (u16 bus = 0; bus < 256; bus++) {
+        for (u8 slot = 0; slot < 32; slot++) {
+            u16 vendor = pci_get_vendor(bus, slot, 0);
 
-/* pci controller device struct */
-typedef struct virt_pci_dev pci_dev_list_t;
+            if (PCI_SLOT_FREE(vendor))
+                continue;
 
-// liste dei device trovati, definite in pci.c
-pci_dev_list_t* gpus;        // gpu
-pci_dev_list_t* nics;        // network interface controller
-pci_dev_list_t* massStocs;   // mass storage controller
-pci_dev_list_t* brcs;        // bridge controller
+            u8 header_type = (pci_read32(bus, slot, 0, 0x0C) >> 16) & 0xFF;
+            u8 num_func = (header_type & 0x80) ? 8 : 1;
+
+            for (u8 func = 0; func < num_func; func++) {
+                u16 vendor = pci_get_vendor(bus, slot, func);
+
+                if (PCI_SLOT_FREE(vendor))
+                    continue;
+
+                struct pci_device dev = {0};
+
+                dev.bus = bus;
+                dev.slot = slot;
+                dev.vendor = vendor;
+                dev.func = func;
+
+                dev.device = pci_get_device(bus, slot, func);
+                dev.class_code = pci_get_class(bus, slot, func);
+                dev.subclass = pci_get_subclass(bus, slot, func);
+
+                pci_read_bars(&dev, bus, slot, func);
+                pci_memorize_device(&dev);
+                pci_enable_device(&dev);
+            }
+        }
+    }
+}
 ```
 
 In questa spiegazione ci occuperemo dell'architettura che sta dietro ai dispositivi dell'array `nics`.
 
-all'avvio del kernel, viene chiamata la funzione `init_scheda_rete()` che per ogni dispositivo
+All'avvio del kernel viene chiamata la funzione `init_scheda_rete()` che per ogni dispositivo
 di interfaccia di rete prova a identificarlo e a inizializzarlo usando il driver corretto tramite la funzione `init_nic_driver`:
 
 ```c
@@ -238,7 +486,6 @@ O3 ainline void init_nic_driver(struct pci_device* nic)
     // }
     // etc...
 
-	// caso nic senza driver
     return;
 out:
     // ...
@@ -259,37 +506,96 @@ Nella `struct pci_device` sono presenti i campi `void* priv` e `void* priv_metho
 - `void* priv`: è un puntatore che punta a una struct che contiene delle informazioni specifiche relative al nic. Per esempio per l'rtl8139 punta alla struct `rtl8139_dev_t`:
 
 ```c
+#define NUM_TX_DESC 4
+
 #define RX_RING 8192
-#define ALIGNMENT 16 
-#define MAXETHFRM 1500
-#define RX_BUFFER (RX_RING + ALIGNMENT + MAXETHFRM)
+#define ALIGNMENT 16
+
+// con WRAP = 1 il frame che sfora il ring continua qui
+#define RX_WRAP_PAD 2048
+#define RX_BUFFER (RX_RING + ALIGNMENT + RX_WRAP_PAD)
 #define TX_BUFFER 2048
+
+
+// header che la scheda scrive davanti a ogni frame nel ring rx
+typedef struct rtl8139_rx_hdr {
+    u16 status;
+    u16 length;     // include i 4 byte di crc
+} __attribute__((packed)) rtl8139_rx_hdr_t;
+
+
+// i descrittori tx sono registri (TSAD/TSD)
+typedef struct rtl8139_ring {
+    u32 cur_tx;             // prossimo slot tx (0..3)
+    u32 cur_rx;             // offset in byte nel ring rx
+    u8 tx_buffer[NUM_TX_DESC][TX_BUFFER] __attribute__((aligned(16)));
+    u8 rx_buffer[RX_BUFFER] __attribute__((aligned(16)));
+} rtl8139_ring_t;
+
 
 typedef struct rtl8139_device {
     u32 io_base;
     u8 mac[6];
-    u32 cur_tx;
-    u32 cur_rx;
-    u8 tx_buffer[NUM_TX_DESC][TX_BUFFER] __attribute__((aligned(16)));
-    u8 rx_buffer[RX_BUFFER] __attribute__((aligned(16)));
+    rtl8139_ring_t ring;
 } rtl8139_dev_t;
 ```
 
 Invece per nics di tipo e1000 punterà alla struct `e1000_dev_t`:
-```c
-typedef struct e1000_device {
-    volatile u8* mmio;
-    u8 mac[6];
-    u32 cur_rx;
-    u32 cur_tx;
+```C
+#define E1000_NUM_RX_DESC   32
+#define E1000_NUM_TX_DESC   8
+#define E1000_BUFFER_SIZE   2048
 
+
+// descrittore rx legacy (16 byte)
+// la scheda scrive length, status ed errors
+typedef struct e1000_rx_desc {
+    u64 addr;       // indirizzo fisico del buffer
+    u16 length;
+    u16 checksum;
+    u8 status;
+    u8 errors;
+    u16 special;
+} __attribute__((packed)) e1000_rx_desc_t;
+
+
+// descrittore tx legacy (16 byte): il driver scrive addr, length e cmd
+typedef struct e1000_tx_desc {
+    u64 addr;       // indirizzo fisico del buffer
+    u16 length;
+    u8 cso;
+    u8 cmd;
+    u8 status;
+    u8 css;
+    u16 special;
+} __attribute__((packed)) e1000_tx_desc_t;
+
+
+typedef struct e1000_desc {
+    u32 cur_rx;             // prossimo descrittore rx da leggere
+    u32 cur_tx;             // prossimo descrittore tx da usare
+
+    // la scheda legge e scrive gli anelli via dma
     volatile e1000_rx_desc_t rx_desc[E1000_NUM_RX_DESC] __attribute__((aligned(16)));
     volatile e1000_tx_desc_t tx_desc[E1000_NUM_TX_DESC] __attribute__((aligned(16)));
-
     u8 rx_buffer[E1000_NUM_RX_DESC][E1000_BUFFER_SIZE] __attribute__((aligned(16)));
     u8 tx_buffer[E1000_NUM_TX_DESC][E1000_BUFFER_SIZE] __attribute__((aligned(16)));
+} e1000_desc_t;
+
+
+typedef struct e1000_device {
+    volatile u8* mmio;      // bar0
+    u8 mac[6];
+    e1000_desc_t desc;
 } e1000_dev_t;
 ```
+
+I campi usati per inviare e ricevere stanno in una struct a parte, diversa per le due schede:
+
+- **rtl8139** (`ring`): i 4 descrittori TX sono registri della scheda (TSAD/TSD), quindi in RAM ci sono solo i buffer. In ricezione c'è un unico ring di byte, dove la scheda scrive un header (`rtl8139_rx_hdr_t`) davanti a ogni frame.
+- **e1000** (`desc`): i descrittori RX e TX sono array in RAM che la scheda legge e scrive via DMA. Ogni descrittore contiene l'indirizzo del proprio buffer.
+
+I dettagli dei registri sono in [docs_rtl8139.md](./drivers/docs/docs_rtl8139.md) e [docs_e1000.md](./drivers/docs/docs_e1000.md).
 
 Per aggiungere o ottenere delle informazioni relative alle schede di rete si usa la `struct net_ops_t`:
 
@@ -332,7 +638,7 @@ O3 void init_rtl8139(struct pci_device* device)
     device->priv = (void*) rtl8139;
 
     rtl8139->io_base = (u32) device->bar[0].addr;
-    rtl8139->cur_rx = 0;
+    rtl8139->ring.cur_rx = 0;
 
     insert_mac_addr_in_struct(rtl8139);
 
@@ -358,19 +664,20 @@ e nel driver dell'e1000 sarà anche lì la stessa identica cosa:
 O3 void init_e1000(struct pci_device* device)
 {
     e1000_dev_t* e1000 = (e1000_dev_t*) kcalloc(sizeof(e1000_dev_t));
-    net_ops_t* ops_e1000 = (net_ops_t*) kcalloc(sizeof(net_ops_t));
-
     if (!e1000)
         set_message_x_panic((uchar*) "alloc error struct e1000_dev_t");
 
+    net_ops_t* ops_e1000 = (net_ops_t*) kcalloc(sizeof(net_ops_t));
     if (!ops_e1000)
         set_message_x_panic((uchar*) "alloc error struct ops_e1000");
 
     device->priv = (void*) e1000;
 
+    // bar0 e' una finestra mmio da 128 kb
+    // con il paging identity mapped l'indirizzo si usa cosi' com'e'
     e1000->mmio = (volatile u8*) (u32) device->bar[0].addr;
-    e1000->cur_rx = 0;
-    e1000->cur_tx = 0;
+    e1000->desc.cur_rx = 0;
+    e1000->desc.cur_tx = 0;
 
     insert_mac_addr_in_struct_e1000(e1000);
 
@@ -445,13 +752,13 @@ Ricapitolando, lo schema che otteniamo alla fine è:
                   livelli tcp/ip superiori
                        |          |
                     vsend()   vrecv()      |
-                       \       /           |-> livello 1
+                       \       /           |-> driver
                  struct pci_device* nic    |
 ```
 
 ## 2. Livello Ethernet
 
-Il livello 1 sa solo spostare byte da e verso la scheda (`vsend_nic` / `vrecv_nic`).
+I driver sanno solo spostare byte da e verso la scheda (`vsend_nic` / `vrecv_nic`).
 Il livello ethernet da' un significato a quei byte: li organizza in **frame**, cioe' pacchetti
 con un mittente, un destinatario e il tipo di contenuto.
 
@@ -473,7 +780,7 @@ Ogni frame ha un header di 14 byte:
                  |
             vsend_nic()             |
             /    |    \             |
-   driver_1.c    |     driver_3.c   +----- layer 1
+   driver_1.c    |     driver_3.c   +----- driver
                  |                  |
              driver_2.c             |
 
@@ -486,7 +793,7 @@ Ogni frame ha un header di 14 byte:
                 |
             vrecv_nic()             |
             /    |    \             |
-   driver_1.c    |     driver_3.c   +----- layer 1
+   driver_1.c    |     driver_3.c   +----- driver
                  |                  |
              driver_2.c             |
 ```
@@ -495,7 +802,7 @@ Ogni frame ha un header di 14 byte:
 
 Per comunicare in rete una scheda ha bisogno anche di ip, maschera e gateway.
 
-Queste non sono proprietà dell'hardware ma configurazione: le decide il kernel (qui leggendo il file `net.con`) e possono cambiare mentre il sistema è acceso.
+Queste non sono proprietà dell'hardware ma vengono assegnate dal kernel (qui leggendo il file `net.con`) e possono cambiare mentre il sistema è acceso.
 
 Metterle in `pci_device` sarebbe un errore logico, perché anche una GPU si ritroverebbe con un campo ip.
 
@@ -573,13 +880,9 @@ Per fare questo, si usa il driver FAT16 per la lettura dei file su disco.
 
 Viene inserito esternamente tramite Makefile (per il momento, quando finirò la write del driver FAT16 aggiungerò un comando per settare e memorizzare le informazioni dall'os) sul disco e letto dal kernel all'avvio:
 
-
 ```c
 /*
 * ==== configurazione ip delle schede (net.con) ====
-* il file sta sul disco fat accanto a config.con (lo copia il Makefile).
-* una riga per scheda, riconosciuta dal mac:
-*
 *   # mac              ip/prefisso    gateway
 *   52:54:00:12:34:56  10.0.2.15/24   10.0.2.2
 *
@@ -612,15 +915,14 @@ Ethernet funziona solo dentro la rete locale e conosce solo indirizzi mac.
 Per questo serve ARP, che traduce un ip nel mac corrispondente.
 
 Per gestire i pacchetti ethernet si crea una struct `ethernet_frame`:
-```c
 
+```c
 struct ethernet_frame {
     u8 dst[6];
     u8 src[6];
     u16 ethertype;
     u8 payload[];
 } __attribute__((packed));
-
 ```
 
 Che sarebbe l'equivalente dello schema visto sopra:
@@ -1031,7 +1333,7 @@ Per ogni pacchetto da inviare il livello 3 deve decidere:
                   \        /
                 ethernet_send()                 +----- layer 2
                       |
-                 vsend_nic()                    +----- layer 1
+                 vsend_nic()                    +----- driver
 
 
 
@@ -1043,7 +1345,7 @@ Per ogni pacchetto da inviare il livello 3 deve decidere:
                       |
                 ethernet_recv()                 |
                       |
-                 vrecv_nic()                    +----- layer 1
+                 vrecv_nic()                    +----- driver
 
 ```
 
@@ -1257,14 +1559,20 @@ i32 ipv4_send(u32 dst, u8 protocol, void* payload, u16 payload_len)
         return -1;
 
     // interfaccia e prossimo salto (dst o gateway) li sceglie la tabella di routing
-    u32 next_hop;
-    netif_t* iface = route_lookup(dst, &next_hop);
-    if (!iface)
-        return -1;
+    netif_t* iface = netif_find_by_ip(dst);
+    u8 local = iface != NULL;
 
     u8 mac[6];
-    if (arp_resolve(iface, next_hop, mac) != 1)
-        return -1;
+
+    if (!local) {
+        u32 next_hop;
+        iface = route_lookup(dst, &next_hop);
+        if (!iface)
+            return -1;
+
+        if (arp_resolve(iface, next_hop, mac) != 1)
+            return -1;
+    }
 
     void* container_ip = kmalloc(20 + payload_len);
     if (!container_ip)
@@ -1289,9 +1597,16 @@ i32 ipv4_send(u32 dst, u8 protocol, void* payload, u16 payload_len)
     memcpy(container_ip, &header, sizeof(header));
     memcpy(container_ip + 20, payload, payload_len);
 
-    i32 res = ethernet_send(
-        iface, (u8*) mac, PROTOCOL_IPV4, container_ip, 20 + payload_len
-    );
+    i32 res = 0;
+    if (local) {
+        ipv4_dispatcher(
+            iface, container_ip, 20 + payload_len
+        );
+    } else {
+        res = ethernet_send(
+            iface, (u8*) mac, PROTOCOL_IPV4, container_ip, 20 + payload_len
+        );
+    }
 
     kfree(container_ip);
     return res;
@@ -1301,10 +1616,10 @@ i32 ipv4_send(u32 dst, u8 protocol, void* payload, u16 payload_len)
 I passi sono:
 
 1. `payload_len` al massimo 1480: 1500 (payload massimo ethernet) - 20 di header ip. I pacchetti piu' grandi andrebbero frammentati, cosa che non facciamo
-2. `route_lookup()` sceglie interfaccia e next hop
-3. `arp_resolve()` trova il mac del next hop (cache o request in rete)
+2. `netif_find_by_ip()` controlla se `dst` e' un nostro ip. In quel caso (`local`) non servono ne' route ne' ARP
+3. altrimenti `route_lookup()` sceglie interfaccia e next hop, e `arp_resolve()` trova il mac del next hop (cache o request in rete)
 4. si costruisce l'header (ttl 64 come linux, `identification` diverso per ogni pacchetto) e si calcola il checksum
-5. header + payload diventano il payload di `ethernet_send()` con ethertype `0x0800`
+5. se `dst` e' un nostro ip il pacchetto passa direttamente a `ipv4_dispatcher()`, senza uscire dalla scheda. Altrimenti header + payload diventano il payload di `ethernet_send()` con ethertype `0x0800`
 
 ### Ricezione: ipv4_dispatcher()
 
@@ -1520,7 +1835,9 @@ void ping_reply(u32 src, u16 id, u16 seq)
 
 `ping_reply()` si limita a salvare la sequenza ricevuta: il comando la confronta con quella attesa. Le reply con un altro `id` non sono nostre e vengono ignorate.
 
-Il tempo e' misurato con `pit_ticks`, quindi ha la risoluzione del PIT: con `HZ = 20` un tick vale 50 ms. Le reply piu' veloci (come quelle di slirp) risultano 0 ms.
+Il tempo e' misurato con il TSC (`rdtsc()`, il contatore di cicli della cpu) e convertito in millisecondi con `tsc_per_ms`, calcolato all'avvio da `tsc_calibrate()`. Le reply che arrivano in meno di 1 ms (come quelle di slirp) risultano 0 ms.
+
+Il timeout invece usa `pit_ticks`: con `HZ = 20` un tick vale 50 ms, una precisione sufficiente per aspettare 1 secondo.
 
 Ricapitolando, il percorso completo di un ping e':
 

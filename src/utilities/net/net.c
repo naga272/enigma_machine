@@ -14,7 +14,7 @@ MODULE_DESCRIPTION(
 
 
 /*
-* ==== modulo per il LIVELLO 1 TCP/IP (FISICO) ====
+* ==== interfaccia comune per i driver delle nic (DATA LINK) ====
 * questo file ha il compito di instradare al driver corretto della scheda di rete
 * i dati.
 * Questo modulo quindi, consente di trattare nic diversi allo stesso modo.
@@ -55,9 +55,8 @@ MODULE_DESCRIPTION(
 *      v
 *     (:D)
 */
+
 extern i32 kprintf(const char* fmt, ...);
-
-
 extern pci_dev_list_t* nics;
 extern void print_hex(size_t);
 
@@ -137,12 +136,6 @@ O3 ainline void init_nic_driver(struct pci_device* nic)
         init_e1000(nic);
         goto out;
     }
-    // else if () {
-    //      ...
-    //      goto out;
-    // }
-    // etc...
-
     return;
 out:
     // il driver ha appena riempito priv_methods in init_<nome_device>
@@ -157,8 +150,6 @@ out:
 
 /*
 * ==== configurazione ip delle schede (net.con) ====
-* il file sta sul disco fat accanto a config.con (lo copia il Makefile).
-* una riga per scheda, riconosciuta dal mac:
 *
 *   # mac              ip/prefisso    gateway
 *   52:54:00:12:34:56  10.0.2.15/24   10.0.2.2

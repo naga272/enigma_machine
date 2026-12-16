@@ -105,11 +105,12 @@ O3 void pci_enable_device(struct pci_device* dev)
     // Abilita il dispositivo sul BUS PCI.
     u32 reg = pci_read32(dev->bus, dev->slot, dev->func, 0x04);
 
-    // CPU può usare in/out sui BAR I/O
+    // CPU puo' usare in/out sui BAR I/O
     reg |= (1 << 0); // I/O Space
 
     // cpu puo' accedere ai bar in memoria (mmio, es. e1000).
-    // solo se il firmware ne ha assegnato uno: indirizzo 0 = bar non assegnato
+    // solo se il firmware ne ha assegnato uno,
+    // indirizzo 0 = bar non assegnato
     for (u8 i = 0; i < 6; i++) {
         if (dev->bar[i].type == 0 && dev->bar[i].addr != 0) {
             reg |= (1 << 1); // Memory Space
@@ -117,7 +118,7 @@ O3 void pci_enable_device(struct pci_device* dev)
         }
     }
 
-    // NIC può fare DMA sulla RAM
+    // NIC puo' fare DMA sulla RAM
     reg |= (1 << 2); // Bus Master
 
     pci_write32(dev->bus, dev->slot, dev->func, 0x04, reg);
@@ -126,7 +127,7 @@ O3 void pci_enable_device(struct pci_device* dev)
 
 O3 ainline void pci_read_bars(struct pci_device *dev, u16 bus, u8 slot, u8 func)
 {
-    /* pci_read_bars
+    /*
     *  Scopo:
     *      Legge e interpreta i Base Address Registers (BAR0-BAR5) di un
     *      dispositivo PCI, salvando dentro struct pci_device dove il device
@@ -355,7 +356,7 @@ O3 ainline pci_dev_list_t* dynamic_insert_in_struct(pci_dev_list_t* array, struc
         array = kmalloc(sizeof(pci_dev_list_t));
 
         if (!array)
-            set_message_x_panic((uchar*) "Error alloc in insert_in_network_controller (nic == null)");
+            set_message_x_panic((uchar*) "Error alloc in dynamic_insert_in_struct (nic == null)");
 
         array->dev = kmalloc(sizeof(struct pci_device));
         array->tot_num_device = 0;
@@ -368,19 +369,12 @@ O3 ainline pci_dev_list_t* dynamic_insert_in_struct(pci_dev_list_t* array, struc
     }
 
     if (!array->dev)
-        set_message_x_panic((uchar*) "Error realloc in insert_in_network_controller (nic == null)");
+        set_message_x_panic((uchar*) "Error realloc in dynamic_insert_in_struct (nic == null)");
 
     array->dev[array->tot_num_device] = *dev;
     array->tot_num_device++;
     return array;
 }
-
-
-#define DEV_UNKNOW 0x00
-#define MASS_STOCS 0x01
-#define MASS_NICS 0x02
-#define MASS_GPUS 0x03
-#define MASS_BRCS 0x06
 
 
 O3 ainline void pci_memorize_device(struct pci_device *dev)
@@ -419,7 +413,7 @@ O3 void search_all_device_pci()
         for (u8 slot = 0; slot < 32; slot++) {
             u16 vendor = pci_get_vendor(bus, slot, 0);
 
-            if (DEVICE_INESISTENTE(vendor))
+            if (PCI_SLOT_FREE(vendor))
                 continue;
 
             u8 header_type = (pci_read32(bus, slot, 0, 0x0C) >> 16) & 0xFF;
@@ -428,19 +422,19 @@ O3 void search_all_device_pci()
             for (u8 func = 0; func < num_func; func++) {
                 u16 vendor = pci_get_vendor(bus, slot, func);
 
-                if (DEVICE_INESISTENTE(vendor))
+                if (PCI_SLOT_FREE(vendor))
                     continue;
 
                 struct pci_device dev = {0};
 
-                dev.bus         = bus;
-                dev.slot        = slot;
-                dev.vendor      = vendor;
-                dev.func        = func;
+                dev.bus = bus;
+                dev.slot = slot;
+                dev.vendor = vendor;
+                dev.func = func;
 
-                dev.device      = pci_get_device(bus, slot, func);
-                dev.class_code  = pci_get_class(bus, slot, func);
-                dev.subclass    = pci_get_subclass(bus, slot, func);
+                dev.device = pci_get_device(bus, slot, func);
+                dev.class_code = pci_get_class(bus, slot, func);
+                dev.subclass = pci_get_subclass(bus, slot, func);
 
                 pci_read_bars(&dev, bus, slot, func);
                 pci_memorize_device(&dev);

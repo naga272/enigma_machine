@@ -69,7 +69,7 @@
 #define E1000_TXD_RS        (1 << 3)    // a invio finito la scheda scrive DD
 #define E1000_TXD_DD        (1 << 0)    // status: inviato, descrittore libero
 
-// RDLEN e TDLEN devono essere multipli di 128 byte, cioe' di 8 descrittori
+// RDLEN e TDLEN devono essere multipli di 128 byte, quindi 8 descrittori
 #define E1000_NUM_RX_DESC   32
 #define E1000_NUM_TX_DESC   8
 
@@ -100,6 +100,18 @@ typedef struct e1000_tx_desc {
 } __attribute__((packed)) e1000_tx_desc_t;
 
 
+typedef struct e1000_desc {
+    u32 cur_rx;             // prossimo descrittore rx da leggere
+    u32 cur_tx;             // prossimo descrittore tx da usare
+
+    // la scheda legge e scrive gli anelli via dma: volatile e base allineata a 16 byte
+    volatile e1000_rx_desc_t rx_desc[E1000_NUM_RX_DESC] __attribute__((aligned(16)));
+    volatile e1000_tx_desc_t tx_desc[E1000_NUM_TX_DESC] __attribute__((aligned(16)));
+    u8 rx_buffer[E1000_NUM_RX_DESC][E1000_BUFFER_SIZE] __attribute__((aligned(16)));
+    u8 tx_buffer[E1000_NUM_TX_DESC][E1000_BUFFER_SIZE] __attribute__((aligned(16)));
+} e1000_desc_t;
+
+
 /*
 * struct incapsulata da pci_device
 * pci_device->priv = (void*) struct e1000_device
@@ -107,13 +119,7 @@ typedef struct e1000_tx_desc {
 typedef struct e1000_device {
     volatile u8* mmio;      // bar0: i registri sono memoria, non porte i/o
     u8 mac[6];
-    u32 cur_rx;             // prossimo descrittore rx da leggere
-    u32 cur_tx;             // prossimo descrittore tx da usare
-    // la scheda legge e scrive gli anelli via dma: volatile e base allineata a 16 byte
-    volatile e1000_rx_desc_t rx_desc[E1000_NUM_RX_DESC] __attribute__((aligned(16)));
-    volatile e1000_tx_desc_t tx_desc[E1000_NUM_TX_DESC] __attribute__((aligned(16)));
-    u8 rx_buffer[E1000_NUM_RX_DESC][E1000_BUFFER_SIZE] __attribute__((aligned(16)));
-    u8 tx_buffer[E1000_NUM_TX_DESC][E1000_BUFFER_SIZE] __attribute__((aligned(16)));
+    e1000_desc_t desc;
 } e1000_dev_t;
 
 

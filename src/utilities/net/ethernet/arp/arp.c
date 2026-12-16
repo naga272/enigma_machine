@@ -39,7 +39,7 @@ extern i32 kprintf(const char* fmt, ...);
 *                 |
 *           ethernet_send()    -> layer 2
 *                 |
-*            vsend_nic()       -> layer 1
+*            vsend_nic()       -> driver
 *
 *
 * Per ricevere (chi aspetta legge la rete e poi guarda la cache):

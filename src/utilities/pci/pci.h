@@ -8,7 +8,14 @@
 #define CONFIG_ADDRESS 0xCF8
 #define CONFIG_DATA 0xCFC
 #define PCI_NONE 0xFFFF
-#define DEVICE_INESISTENTE(vendor) (vendor == PCI_NONE)
+#define PCI_SLOT_FREE(vendor) (vendor == PCI_NONE)
+
+
+#define DEV_UNKNOW 0x00
+#define MASS_STOCS 0x01
+#define MASS_NICS 0x02
+#define MASS_GPUS 0x03
+#define MASS_BRCS 0x06
 
 
 struct pci_bar {
@@ -25,7 +32,7 @@ struct pci_bar {
 * struct pci_device:
 *  @bus -> quale bus del pci    // asse x
 *  @slot -> idx device          // asse y
-*  @func -> idx func device     // asse y
+*  @func -> idx func device     // asse z
 *
 *  @vendor -> identificativo del produttore hardware
 *  @device -> device id (modello specifico del dispositivo)
@@ -39,7 +46,7 @@ struct pci_device {
     u16 bus;
     u8 slot;
     u8 func;
-    
+
     u16 vendor;
     u16 device;
 

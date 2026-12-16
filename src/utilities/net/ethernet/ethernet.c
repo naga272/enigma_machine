@@ -26,7 +26,7 @@ MODULE_DESCRIPTION("gestione del livello 2 del tcp/ip (link layer)");
 *
 *           ethernet_send()    -> layer 2
 *                 |
-*            vsend_nic()       -> layer 1
+*            vsend_nic()       -> driver
 *            /    |    \
 *           /     |     \
 *   driver_1.c    |      driver_3.c
