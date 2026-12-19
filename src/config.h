@@ -12,12 +12,14 @@
 
 #define KERNEL_DATA_SELECTOR 0x10
 
-// idt
-#define OS_TOTAL_INTERRUPTS 512  // l'os ha 512 interrupts totali
+// idt -> l'os ha 512 interrupts totali
+#define OS_TOTAL_INTERRUPTS 512
 
 #define SIZE_COMMAND_SHELL 2048
 
-// tempi di ogni init all'avvio, senza shell (TIME_REQ in time/timer.h). make -B dopo averlo cambiato
+// tempi di ogni init all'avvio,
+// senza shell (TIME_REQ in time/timer.h).
+// make -B dopo averlo cambiato
 // #define DEBUG_BOOT
 
 typedef uint64_t u64;
@@ -121,9 +123,9 @@ typedef unsigned short ushort;
 
 #define PROGRAM_VIRTUAL_ADDR_STACK_START 0x3ff000
 
-#define PROGRAM_VIRTUAL_STACK_ADDR_END PROGRAM_VIRTUAL_STACK_ADDR_START - PROGRAM_USER_ADDR_STACK_SIZE
+#define PROGRAM_VIRTUAL_STACK_ADDR_END (PROGRAM_VIRTUAL_ADDR_STACK_START - PROGRAM_USER_ADDR_STACK_SIZE)
 
-#define USER_DATA_SEGMENT 0x400000
+#define USER_DATA_SEGMENT 0x23
 
 #define USER_CODE_SEGMENT 0x1b
 

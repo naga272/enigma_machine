@@ -21,7 +21,7 @@ O3 ainline void init_page_table(u32* page_table, u32 offset, u8 flags)
 
 O3 ainline struct paging_4gb_chunk* init_page_directory(u8 flags)
 {
-    /* 
+    /*
     *   inizializza la tabella per la directory page
     *   directory Page[1024] -> Page Table[1024] -> 4096 bytes  
     * ** */
@@ -86,5 +86,5 @@ struct paging_4gb_chunk* paging_new_4gb(u8 flags)
     chunk->get_paging_directory = __get_paging_directory;
     chunk->switch_directory = __switch_directory;
     chunk->__del__ = __del_paging_directory;
-    return chunk; 
+    return chunk;
 }

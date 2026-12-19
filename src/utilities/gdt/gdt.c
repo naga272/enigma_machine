@@ -86,7 +86,7 @@ void gdt_init()
 
     // inizializzazione tss
     memset(&tss, 0x00, sizeof(tss));
-    tss.esp = 0x600000;     // kernel stack
+    tss.esp0 = 0x600000;     // kernel stack
     tss.ss0 = KERNEL_DATA_SELECTOR;
 
     // load tss

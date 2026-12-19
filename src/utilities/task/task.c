@@ -61,7 +61,7 @@ O3 ainline void task_list_remove(struct task* task)
 }
 
 
-O3 i32 task_free(struct task* task) 
+O3 i32 task_free(struct task* task)
 {
     task->page_directory->__del__(task->page_directory);
     task_list_remove(task);
@@ -73,6 +73,7 @@ O3 i32 task_free(struct task* task)
 O3 i32 task_init(struct task* task)
 {
     memset(task, 0, sizeof(struct task));
+
     // remap di tutti i 4 gb del task
     task->page_directory = paging_new_4gb(
         PAGING_IS_PRESENT | PAGING_ACCESS_FROM_ALL
@@ -81,6 +82,7 @@ O3 i32 task_init(struct task* task)
     if (!task->page_directory)
         return -EIO;
 
+    task->registers.cs = USER_CODE_SEGMENT;
     task->registers.ip = PROGRAM_VIRTUAL_ADDR;
     task->registers.ss = USER_DATA_SEGMENT;
     task->registers.esp = PROGRAM_VIRTUAL_ADDR_STACK_START;
@@ -93,7 +95,7 @@ O3 struct task* task_new()
 {
     i32 res = 0;
     struct task* task = kcalloc(sizeof(struct task));
-    
+
     if (!task)
         return (struct task*) -ENOMEM;
 
