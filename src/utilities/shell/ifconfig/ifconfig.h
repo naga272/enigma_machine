@@ -4,6 +4,6 @@
 #include "config.h"
 
 
-u8 ifconfig();
+u8 ifconfig(void);
 
 #endif

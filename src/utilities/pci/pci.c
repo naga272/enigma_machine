@@ -45,6 +45,9 @@ pci_dev_list_t* nics = NULL;
 // array di Mass storage controller
 pci_dev_list_t* massStocs = NULL;
 
+// array di multimedial controller
+pci_dev_list_t* mmcs = NULL;
+
 // array di bridge controller
 pci_dev_list_t* brcs = NULL;
 
@@ -86,7 +89,7 @@ O3 ainline u32 pci_read32(u8 bus, u8 slot, u8 func, u8 offset)
 }
 
 
-O3 void pci_write32(u8 bus, u8 slot, u8 func, u8 offset, u32 value)
+O3 ainline void pci_write32(u8 bus, u8 slot, u8 func, u8 offset, u32 value)
 {
     u32 address =
         (1U << 31) |
@@ -100,7 +103,7 @@ O3 void pci_write32(u8 bus, u8 slot, u8 func, u8 offset, u32 value)
 }
 
 
-O3 void pci_enable_device(struct pci_device* dev)
+O3 ainline void pci_enable_device(struct pci_device* dev)
 {
     // Abilita il dispositivo sul BUS PCI.
     u32 reg = pci_read32(dev->bus, dev->slot, dev->func, 0x04);
@@ -256,7 +259,7 @@ O3 ainline u16 pci_get_vendor(u8 bus, u8 slot, u8 func)
 
 O3 ainline u16 pci_get_device(u8 bus, u8 slot, u8 func)
 {
-    /*     
+    /*
     *   lettura del Device ID (modello specifico del dispositivo)
     *   di una periferica PCI.
     *
@@ -286,7 +289,7 @@ O3 ainline u16 pci_get_device(u8 bus, u8 slot, u8 func)
 
 O3 ainline u8 pci_get_class(u8 bus, u8 slot, u8 func)
 {
-    /* 
+    /*
     *  lettura del Class Code principale del dispositivo PCI
     *  (la categoria generale hardware)
     *
@@ -387,27 +390,30 @@ O3 ainline void pci_memorize_device(struct pci_device *dev)
     *      0x06 -> Bridge Device
     */
     switch (dev->class_code) {
-        case DEV_UNKNOW:
+        case PCI_CLASS_UNKNOWN:
             break;  // dispositivo non riconosciuto
-        case MASS_STOCS:
+        case PCI_CLASS_STORAGE:
             massStocs = dynamic_insert_in_struct(massStocs, dev);
             break;
-        case MASS_NICS:
+        case PCI_CLASS_NETWORK:
             nics = dynamic_insert_in_struct(nics, dev);
             break;
-        case MASS_GPUS:
+        case PCI_CLASS_DISPLAY:
             gpus = dynamic_insert_in_struct(gpus, dev);
             break;
-        case MASS_BRCS:
+        case PCI_CLASS_MULTIMEDIA:
+            mmcs = dynamic_insert_in_struct(mmcs, dev);
+            break;
+        case PCI_CLASS_BRIDGE:
             brcs = dynamic_insert_in_struct(brcs, dev);
-            break;    
+            break;
         default:
             return;
     }
 }
 
 
-O3 void search_all_device_pci()
+O3 void search_all_device_pci(void)
 {
     for (u16 bus = 0; bus < 256; bus++) {
         for (u8 slot = 0; slot < 32; slot++) {

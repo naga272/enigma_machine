@@ -4,6 +4,6 @@
 #include "config.h"
 
 
-u8 reload_time();
+u8 reload_time(void);
 
 #endif

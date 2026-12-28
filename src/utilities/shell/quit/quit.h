@@ -4,6 +4,6 @@
 #include "config.h"
 
 
-u8 power_off();
+u8 power_off(void);
 
 #endif

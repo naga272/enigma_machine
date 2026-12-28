@@ -1,22 +1,19 @@
 #include "utilities/shell/gpuinfo/gpuinfo.h"
 #include "utilities/video/kprintf.h"
 #include "utilities/pci/pci.h"
-#include "utilities/video/drivers/gpu.h"
+#include "utilities/video/gpu.h"
 
 MODULE_LICENSE("GPL-3.0");
 MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("gestione comando GPUINFO, consente di visualizzare le informazioni sulle GPU");
 
 
-extern pci_dev_list_t* gpus;
 
-
-u8 gpuinfo()
-{ 
+u8 gpuinfo(void)
+{
     for (size_t idx = 0; idx != gpus->tot_num_device; idx++) {
         struct pci_device* gpu = &gpus->dev[idx];
-        
-        // riduzione accessi in ram
+
         gpu_ops_t* priv_methods = (gpu_ops_t*) gpu->priv_methods;
 
         kprintf(

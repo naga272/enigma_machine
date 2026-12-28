@@ -145,7 +145,7 @@ int7h:
 int8h:
     cli
 
-    GESTIONE_STACK_INT int8h_handler
+    GESTIONE_STACK_INT_ERR int8h_handler
 
     sti
     iret
@@ -163,7 +163,7 @@ int9h:
 intah:
     cli
 
-    GESTIONE_STACK_INT intah_handler
+    GESTIONE_STACK_INT_ERR intah_handler
 
     sti
     iret
@@ -172,7 +172,7 @@ intah:
 intbh:
     cli
 
-    GESTIONE_STACK_INT intbh_handler
+    GESTIONE_STACK_INT_ERR intbh_handler
 
     sti
     iret
@@ -181,7 +181,7 @@ intbh:
 intch:
     cli
 
-    GESTIONE_STACK_INT intch_handler
+    GESTIONE_STACK_INT_ERR intch_handler
 
     sti
     iret
@@ -190,7 +190,7 @@ intch:
 intdh:
     cli
 
-    GESTIONE_STACK_INT intdh_handler
+    GESTIONE_STACK_INT_ERR intdh_handler
 
     sti
     iret
@@ -199,7 +199,7 @@ intdh:
 inteh:
     cli
 
-    GESTIONE_STACK_INT inteh_handler
+    GESTIONE_STACK_INT_ERR inteh_handler
 
     sti
     iret
@@ -226,7 +226,7 @@ int10h:
 int11h:
     cli
 
-    GESTIONE_STACK_INT int11h_handler
+    GESTIONE_STACK_INT_ERR int11h_handler
 
     sti
     iret
@@ -262,7 +262,7 @@ int14h:
 int15h:
     cli
 
-    GESTIONE_STACK_INT int15h_handler
+    GESTIONE_STACK_INT_ERR int15h_handler
 
     sti
     iret

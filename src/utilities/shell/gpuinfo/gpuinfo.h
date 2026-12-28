@@ -4,6 +4,6 @@
 #include "config.h"
 
 
-u8 gpuinfo();
+u8 gpuinfo(void);
 
 #endif

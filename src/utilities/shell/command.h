@@ -11,6 +11,8 @@
 #include "utilities/shell/reload_time/reload_time.h"
 #include "utilities/shell/arptable/arptable.h"
 #include "utilities/shell/ping/ping.h"
+#include "utilities/shell/audioinfo/audioinfo.h"
+#include "utilities/shell/beep/beep.h"
 
 // argomenti del comando in esecuzione (definita in command.c)
 extern char* cmd_args;
@@ -18,7 +20,7 @@ extern char* cmd_args;
 
 u8 try_execute_comm(uchar*);
 
-void init_commands();
+void init_commands(void);
 
 typedef struct shell_command {
     char* name;

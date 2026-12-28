@@ -10,7 +10,7 @@ MODULE_DESCRIPTION("comando IFCONFIG");
 
 extern u32 act_num_netif;
 
-u8 ifconfig()
+u8 ifconfig(void)
 {
     for (size_t idx = 0; idx < act_num_netif; idx++) {
         netif_t netif = netifs[idx];

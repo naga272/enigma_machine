@@ -1,5 +1,5 @@
 #include "utilities/io/io.h"
-#include "utilities/time/rtc/rtc.h"
+#include "utilities/drivers/rtc.h"
 
 
 MODULE_LICENSE("GPL-3.0");

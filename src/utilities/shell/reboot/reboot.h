@@ -4,6 +4,6 @@
 #include "config.h"
 
 
-u8 reboot();
+u8 reboot(void);
 
 #endif

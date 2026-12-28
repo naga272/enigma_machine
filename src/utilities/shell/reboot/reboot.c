@@ -6,7 +6,7 @@ MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("comando REBOOT");
 
 
-u8 reboot()
+u8 reboot(void)
 {
     /*
     *   Uso il controller della tastiera per forzare il riavvio hardware della cpu

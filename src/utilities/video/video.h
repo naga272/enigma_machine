@@ -43,7 +43,7 @@ void print_hex(u32 val);
 void print_num_hex_no_pad(u32 val);
 
 void enable_cursor(u8 start_cursor, u8 end_cursor);
-void render_time();
+void render_time(void);
 
 extern void gestisci_char_to_write(uchar);
 extern void update_cursor_on_x_y_pos(u16, u16);
@@ -54,7 +54,7 @@ extern volatile u16 terminal_row;
 extern volatile u16 terminal_col;
 
 
-/*  
+/*
 test BOOK
 
 ---------------------> asse x
@@ -92,6 +92,6 @@ typedef struct {
     i32 actual_index;
 } book_t;
 
-void book_init();
+void book_init(void);
 
 #endif

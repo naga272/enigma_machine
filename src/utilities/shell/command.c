@@ -78,14 +78,14 @@ O3 ainline void free_argv(i32 argc, char** argv)
 }
 
 
-u8 try_execute_comm(uchar* comm_to_execute)
+O3 u8 try_execute_comm(uchar* comm_to_execute)
 {
     // char* name_command;
     // i32 argc = 0;
     // char** argv;
 
     // parse_prompt(name_command, &argc, argv, comm_to_execute);
- 
+
     command_func_t func;
 
     // nome del comando fino al primo spazio, il resto va in cmd_args
@@ -117,7 +117,7 @@ u8 try_execute_comm(uchar* comm_to_execute)
 }
 
 
-void init_commands()
+O3 void init_commands(void)
 {
     command_tree = create_node("");
 
@@ -136,4 +136,8 @@ void init_commands()
     patricia_insert(command_tree, "ARPTABLE", arptable);
 
     patricia_insert(command_tree, "PING", ping);
+
+    patricia_insert(command_tree, "AUDIOINFO", audioinfo);
+
+    patricia_insert(command_tree, "BEEP", beep);
 }

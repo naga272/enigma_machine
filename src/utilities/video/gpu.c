@@ -1,6 +1,6 @@
-#include "utilities/video/drivers/gpu.h"
-#include "utilities/video/drivers/virtio_gpu/virtio_gpu.h"
-#include "utilities/video/drivers/bochs_vbe/bochs_vbe.h"
+#include "utilities/video/gpu.h"
+#include "utilities/drivers/virtio_gpu.h"
+#include "utilities/drivers/bochs_vbe.h"
 #include "utilities/video/kprintf.h"
 
 
@@ -19,7 +19,7 @@ O3 ainline void init_gpus_driver(struct pci_device* gpuc)
         init_virtio(gpuc);
         goto out;
     }
-    
+
     if (IS_BOCHS_VBE(gpuc)) {
         init_bochs_vbe(gpuc);
         goto out;
@@ -30,7 +30,7 @@ out:
 }
 
 
-O3 void init_gpu()
+O3 void init_gpu(void)
 {
     for (size_t idx = 0; idx != gpus->tot_num_device; idx++)
         init_gpus_driver(&gpus->dev[idx]);

@@ -67,7 +67,7 @@ O3 ainline i32 parse_ipv4(const char* s, u32* ip_out)
 }
 
 
-u8 ping()
+u8 ping(void)
 {
     u32 dst;
 

@@ -39,7 +39,7 @@ uchar* magic_num_sec_config = (uchar*) "EnigmaOs";
 uchar buf_config[512];
 
 
-O3 ainline void test_disk()
+O3 ainline void test_disk(void)
 {
     /*
     * Test formattazione settore SECTOR_CONFIG
@@ -89,7 +89,7 @@ O3 ainline void test_disk()
 }
 
 
-O3 ainline void write_on_sector_config()
+O3 ainline void write_on_sector_config(void)
 {
     /*
     *                Test formattazione settore SECTOR_CONFIG
@@ -259,7 +259,7 @@ void try_password(uchar char_pressed)
 }
 
 
-O3 ainline void display_initial_msg()
+O3 ainline void display_initial_msg(void)
 {
     uchar buf[598];
 
@@ -271,12 +271,12 @@ O3 ainline void display_initial_msg()
     }
     fread(buf, 598, 1, fd);
 
-    buf[598] = 0x00;
+    buf[597] = '\0';
     kprintf("%s", buf);
 }
 
 
-void init_setup(struct book* b)
+O3 void init_setup(struct book* b)
 {
     terminal_initialize(BG_BIANCO_C_NERO);
 
@@ -311,7 +311,7 @@ void init_setup(struct book* b)
 }
 
 
-O3 ainline void cmp_credentials()
+O3 ainline void cmp_credentials(void)
 {
     i8 credential_valid = 1;
 
@@ -319,7 +319,7 @@ O3 ainline void cmp_credentials()
         username_insert[idx] = username_written_by_user[idx];
         username_written_by_user[idx] = core_enigma(username_written_by_user[idx]);
     }
-        
+
     for (u8 idx = 0; idx < 32; idx++)
         password_written_by_user[idx] = core_enigma(password_written_by_user[idx]);
 
@@ -409,12 +409,12 @@ O3 ainline i8 check_password(uchar char_pressed)
 }
 
 
-void insert_username_phase()
+O3 ainline void insert_username_phase(void)
 {
     idx_char_vect = 0;
 
     print((uchar*) "Username: ");
-    
+
     while (!check_username(tmp_char_container)) {
         tmp_char_container = 0;
         asm volatile("hlt");
@@ -425,7 +425,7 @@ void insert_username_phase()
 }
 
 
-void insert_password_phase()
+O3 ainline void insert_password_phase(void)
 {
     print((uchar*) "\nPassword: ");
 
@@ -436,7 +436,7 @@ void insert_password_phase()
 }
 
 
-O3 void do_login()
+O3 void do_login(void)
 {
     insert_username_phase();
 

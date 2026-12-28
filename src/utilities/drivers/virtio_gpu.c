@@ -1,6 +1,6 @@
 
-#include "utilities/video/drivers/gpu.h"
-#include "utilities/video/drivers/virtio_gpu/virtio_gpu.h"
+#include "utilities/video/gpu.h"
+#include "utilities/drivers/virtio_gpu.h"
 #include "utilities/memory/heap/malloc.h"
 #include "utilities/video/kprintf.h"
 #include "utilities/string/string.h"
@@ -51,20 +51,13 @@ i32 get_bar0_dev_virtio_gpu(struct pci_device* gpu)
 
 void init_virtio(struct pci_device* gpu)
 {
-    /*
-    kprintf(
-        "\nbar 0: %p\nbar 1: %p\n",
-        gpu->bar[0].addr,
-        gpu->bar[1].addr
-    );*/
-
     virtio_gpu_t* virtio = kcalloc(sizeof(virtio_gpu_t));
 
     if (!virtio)
         set_message_x_panic((uchar*) "Error alloc virtio gpu");
 
     gpu_ops_t* gpu_ops = kcalloc(sizeof(gpu_ops_t));
-    
+
     if (!gpu_ops)
         set_message_x_panic((uchar*) "Error alloc gpu_ops");
 

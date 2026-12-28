@@ -44,7 +44,7 @@ O3 ainline i32 heap_validate_alignment(void* ptr)
     /*
     *   Verifica allineamento del blocco.
     *   Se non è allineato rischio che escono fuori dei blocchi grandi != 4096,
-    *   (nel kernel porta a comportamenti indefinitim, invece in userland seg. fault)  
+    *   (nel kernel porta a comportamenti indefinitim, invece in userland seg. fault) 
     * * */
     return ((u32) ptr % BLOCK_SIZE_HEAP) == 0;
 }

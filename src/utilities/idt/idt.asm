@@ -6,10 +6,10 @@ section .asm
     push 0              ; int_no = 0
 
     pushad              ; salva EAX..EDI
-    push ds
     push es
     push fs
     push gs
+    push ds
 
     mov ax, 0x10
     mov ds, ax
@@ -19,10 +19,38 @@ section .asm
     call %1
     add esp, 4
 
+    pop ds
     pop gs
     pop fs
     pop es
+    popad
+    add esp, 8          ; err_code + int_no
+%endmacro
+
+
+; come GESTIONE_STACK_INT, per le eccezioni dove la cpu mette gia' l'error code
+; sullo stack (vettori 8, 10-14, 17, 21): qui non si aggiunge quello finto
+%macro GESTIONE_STACK_INT_ERR 1
+    push 0              ; int_no = 0
+
+    pushad              ; salva EAX..EDI
+    push es
+    push fs
+    push gs
+    push ds
+
+    mov ax, 0x10
+    mov ds, ax
+    mov es, ax
+
+    push esp            ; &regs_t
+    call %1
+    add esp, 4
+
     pop ds
+    pop gs
+    pop fs
+    pop es
     popad
     add esp, 8          ; err_code + int_no
 %endmacro

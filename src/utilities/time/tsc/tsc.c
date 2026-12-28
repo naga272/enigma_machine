@@ -15,7 +15,7 @@ O3 u32 tsc_elapsed_ms(u64 start)
 }
 
 
-void tsc_calibrate()
+void tsc_calibrate(void)
 {
     // gate del canale 2 a 1 (bit 0), speaker spento (bit 1 a 0)
     outb(0x61, (insb(0x61) & ~0x02) | 0x01);

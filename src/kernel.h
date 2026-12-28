@@ -12,7 +12,8 @@
 
 #include "utilities/pci/pci.h"
 #include "utilities/net/net.h"
-#include "utilities/video/drivers/gpu.h"
+#include "utilities/video/gpu.h"
+#include "utilities/audio/audio.h"
 
 #include "utilities/gdt/gdt.h"
 #include "utilities/shell/command.h"
@@ -24,11 +25,6 @@
 extern void test_int80h(void);
 
 extern dict_t* arp_table_cache;
-
-#define ARP_TICKS_LIMIT_ENTRY (60 * HZ)
-
-void kernel_main();
-
 
 #define CASE_CHAR_WRITTEN                       \
     gestisci_char_to_write(tmp_char_container); \

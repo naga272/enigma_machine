@@ -4,10 +4,10 @@
 #include "config.h"
 
 u32 tsc_elapsed_ms(u64 start);
-void tsc_calibrate();
+void tsc_calibrate(void);
 
 extern u32 tsc_elapsed_ms(u64 start);
-extern void tsc_calibrate();
+extern void tsc_calibrate(void);
 
 extern u64 tsc_per_ms;
 
@@ -17,7 +17,7 @@ extern u64 tsc_per_ms;
 #define CALIBRATE_COUNT (PIT_HZ / (1000 / CALIBRATE_MS))   // 11932
 
 
-O3 ainline u64 rdtsc()
+O3 ainline u64 rdtsc(void)
 {
     u32 lo, hi;
     asm volatile(

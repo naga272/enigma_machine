@@ -4,7 +4,7 @@
 #include "config.h"
 #include "utilities/pci/pci.h"
 
-void init_gpu();
+void init_gpu(void);
 
 
 typedef struct gpu_ops {

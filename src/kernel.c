@@ -1,4 +1,5 @@
 #define OS_X_QEMU
+// #define DEBUG_BOOT
 
 #include "kernel.h"
 
@@ -8,13 +9,10 @@ MODULE_DESCRIPTION("Entry point del kernel");
 
 
 extern void ethernet_recv(void);
-
-
-static struct paging_4gb_chunk *kernel_directory = 0;
 static struct book* b;
 
 
-O3 void init_shell()
+O3 void init_shell(void)
 {
     init_commands();
     uchar buf_config[512];
@@ -26,7 +24,6 @@ O3 void init_shell()
     for (i8 i = 0; i < 9; i++)
         magic_num_disk[i] = buf_config[i];
 
-    // non si sa mai
     magic_num_disk[8] = '\0';
 
     // combacia la firma? se si leggo i dati dal disco,
@@ -43,7 +40,13 @@ O3 void init_shell()
 }
 
 
-O3 ainline void trigger_BsOD()
+O3 ainline void test_page_fault(void)
+{
+    *(volatile u32*) 0x100000 = 0xDEADBEEF;
+}
+
+
+O3 ainline void trigger_BsOD(void)
 {
     // 1 / 0 = panic()
     asm volatile (
@@ -57,32 +60,7 @@ O3 ainline void trigger_BsOD()
 }
 
 
-O3 ainline void check_arp_cache_status()
-{
-    // il pit alza il flag ogni 60 secondi: negli altri giri non c'e' niente da fare
-    if (!entry_dict_arp_flag)
-        return;
-
-    entry_dict_arp_flag = 0;
-
-    for (u32 idx = 0; idx < arp_table_cache->cap; idx++) {
-        dict_slot_t* slot = &arp_table_cache->slots[idx];
-
-        if (slot->status != DICT_STATUS_LOCK)
-            continue;
-
-        // dopo i 6 byte del mac c'e' il tick in cui l'abbiamo visto: serve il valore
-        u32 last_seen;
-        memcpy(&last_seen, slot->val + 6, 4);
-
-        // eta' della voce (unsigned: giusta anche quando pit_ticks torna a 0)
-        if (pit_ticks - last_seen >= ARP_TICKS_LIMIT_ENTRY)
-            dict_del(arp_table_cache, slot->key);
-    }
-}
-
-
-O3 ainline void test_net()
+O3 ainline void test_net(void)
 {
     // procedura per testare architettura TCP/IP
     u8 mac_out[6] = {0};
@@ -115,18 +93,7 @@ O3 ainline void test_net()
 }
 
 
-O3 ainline void init_paging()
-{
-    // paging identity mapped (virt = phi_addr)
-    kernel_directory = paging_new_4gb(
-        PAGING_IS_WRITEABLE | PAGING_IS_PRESENT | PAGING_ACCESS_FROM_ALL
-    );
-
-    kernel_directory->switch_directory(kernel_directory);
-}
-
-
-O3 ainline void main()
+O3 ainline void main(void)
 {
     CASE_CHAR_WRITTEN;
 
@@ -136,9 +103,22 @@ O3 ainline void main()
 }
 
 
-void kernel_main()
+O3 ainline void test_components(void)
+{
+    test_int80h();
+    test_net();
+    /*
+    === DIVISIONE PER ZERO TRIGGERA LA Blue Screen of the dead ===
+    */
+    // trigger_BsOD();
+    // test_page_fault();
+}
+
+
+__noreturn asmlinkage void kernel_main(void)
 {
     disable_interrupts();
+
     terminal_initialize(0x0F);
 
     tsc_calibrate();
@@ -149,11 +129,12 @@ void kernel_main()
     // inizializzazione heap
     TIME_REQ(kheap_init);
 
-    // inizializzazione paging (identity mapped, virt=phi_addr)
-    TIME_REQ(init_paging);
-
     // inizializzazione idt + settings hardware components
     TIME_REQ(idt_init);
+
+    // inizializzazione paging
+    // (identity mapped, virt=phi_addr)
+    TIME_REQ(kinit_paging);
 
     // inizializzazione filesystem
     TIME_REQ(fs_init);
@@ -170,6 +151,9 @@ void kernel_main()
     // inizializzazione gpu
     TIME_REQ(init_gpu);
 
+    // inizializzazione gpu
+    TIME_REQ(init_multimedia);
+
     // inizializzazione scheda di rete
     TIME_REQ(init_scheda_rete);
 
@@ -180,20 +164,13 @@ void kernel_main()
     TIME_REQ(init_commands);
 
 #ifdef DEBUG_BOOT
+    // test_components();
     while (1)
         asm volatile("hlt");
 #endif
 
-    /*
-    === DIVISIONE PER ZERO TRIGGERA LA Blue Screen of the dead ===
-    */
-    // trigger_BsOD();
-
     // inizializzazione shell
     init_shell();
-    // test_int80h();
-
-    // test_net();
 
     while (1) {
         main();

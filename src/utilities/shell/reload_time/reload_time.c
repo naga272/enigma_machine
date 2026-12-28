@@ -6,7 +6,7 @@ MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("comando RELOAD_TIME");
 
 
-u8 reload_time()
+u8 reload_time(void)
 {
     kprintf("Hello, sono in reload_time\n");
     return 1;

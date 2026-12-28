@@ -14,7 +14,7 @@
 /*
 * L'interrupt descriptor table descrive come gli interrupt vengono chiamati in protected mode.
 * Una istanza della struct @idt_desc == a una singola voce dell'idt
-* 
+*
 * La struct @idt_desc DEVE AVERE IL SEGUENTE ORDINE:
 * @offset_1:    la "parte bassa" dell'indirizzo della routine da eseguire
 * @selector:    contiene la routine di gestione dell'interrupt. Per le routine non usate, il campo viene settato a 0
@@ -54,6 +54,9 @@ void enable_interrupts();
 void disable_interrupts();
 void set_message_x_panic(uchar* msg);
 
+// cr2 salvato da inteh_handler, letto da panic()
+extern u32 cr2_before_disaster;
+
 // usato per l'assegnamento di una funzione di default agli interrupt 
 void no_interrupt();
 void idt_load(struct idtr_desc* ptr); // (carica IN IDTR la idt)
@@ -69,10 +72,11 @@ void idt_load(struct idtr_desc* ptr); // (carica IN IDTR la idt)
 
 
 typedef struct regs_t {
+    // stesso ordine dello stack: l'ultimo push (ds) sta all'indirizzo piu' basso
     u32 ds;
-    u32 es;
-    u32 fs;
     u32 gs;
+    u32 fs;
+    u32 es;
 
     u32 edi;
     u32 esi;

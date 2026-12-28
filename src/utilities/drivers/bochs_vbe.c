@@ -1,9 +1,9 @@
 
-#include "utilities/video/drivers/bochs_vbe/bochs_vbe.h"
+#include "utilities/drivers/bochs_vbe.h"
 #include "utilities/memory/heap/malloc.h"
 #include "utilities/video/kprintf.h"
 #include "utilities/string/string.h"
-#include "utilities/video/drivers/gpu.h"
+#include "utilities/video/gpu.h"
 #include "utilities/io/io.h"
 
 

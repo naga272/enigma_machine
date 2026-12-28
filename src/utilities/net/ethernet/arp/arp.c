@@ -56,15 +56,42 @@ extern i32 kprintf(const char* fmt, ...);
 
 dict_t* arp_table_cache;
 
-// come linux: 1 secondo di attesa per ogni request, al massimo 3 request
+// Linux permette 1 secondo di attesa per ogni request, fino al massimo 3 request
 #define ARP_TIMEOUT_TICKS (1 * HZ)
 #define NUM_ARP_TRY 3
+#define ARP_TICKS_LIMIT_ENTRY (60 * HZ)
 
 
 O3 void init_arp_table_cache()
 {
     // ip to MAC
     arp_table_cache = dict_create(&DICT_KEY_IP, sizeof(u8[6]) + sizeof(u32));
+}
+
+
+O3 void check_arp_cache_status(void)
+{
+    // il pit alza il flag ogni 60 secondi
+    // negli altri giri non c'e' niente da fare
+    if (!entry_dict_arp_flag)
+        return;
+
+    entry_dict_arp_flag = 0;
+
+    for (u32 idx = 0; idx < arp_table_cache->cap; idx++) {
+        dict_slot_t* slot = &arp_table_cache->slots[idx];
+
+        if (slot->status != DICT_STATUS_LOCK)
+            continue;
+
+        // dopo i 6 byte del mac c'e' il tick in cui l'abbiamo visto
+        u32 last_seen;
+        memcpy(&last_seen, slot->val + 6, 4);
+
+        // eta' della voce (unsigned: giusta anche quando pit_ticks torna a 0)
+        if (pit_ticks - last_seen >= ARP_TICKS_LIMIT_ENTRY)
+            dict_del(arp_table_cache, slot->key);
+    }
 }
 
 

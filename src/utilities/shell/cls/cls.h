@@ -4,6 +4,6 @@
 #include "config.h"
 
 
-u8 cls();
+u8 cls(void);
 
 #endif

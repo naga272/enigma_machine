@@ -10,13 +10,12 @@
 #define PCI_NONE 0xFFFF
 #define PCI_SLOT_FREE(vendor) (vendor == PCI_NONE)
 
-
-#define DEV_UNKNOW 0x00
-#define MASS_STOCS 0x01
-#define MASS_NICS 0x02
-#define MASS_GPUS 0x03
-#define MASS_BRCS 0x06
-
+#define PCI_CLASS_UNKNOWN    0x00
+#define PCI_CLASS_STORAGE    0x01
+#define PCI_CLASS_NETWORK    0x02
+#define PCI_CLASS_DISPLAY    0x03
+#define PCI_CLASS_MULTIMEDIA 0x04
+#define PCI_CLASS_BRIDGE     0x06
 
 struct pci_bar {
     u64 addr;
@@ -75,9 +74,10 @@ typedef struct virt_pci_dev pci_dev_list_t;
 extern pci_dev_list_t* gpus;        // gpu
 extern pci_dev_list_t* nics;        // network interface controller
 extern pci_dev_list_t* massStocs;   // mass storage controller
+extern pci_dev_list_t* mmcs;        // multimedial controllers
 extern pci_dev_list_t* brcs;        // bridge controller
 
 
-void search_all_device_pci();
+void search_all_device_pci(void);
 
 #endif

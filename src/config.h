@@ -46,6 +46,24 @@ typedef unsigned short ushort;
 #define ainline static inline __attribute__((always_inline))
 #endif
 
+#ifndef asmlinkage
+#define asmlinkage __attribute__((regparm(0)))
+#else
+#error, "macro asmlinkage already defined"
+#endif
+
+#ifndef __noreturn
+#define __noreturn __attribute__((noreturn))
+#else
+#error, "macro __noreturn already defined"
+#endif
+
+#ifndef __visible
+#define __visible __attribute__((externally_visible))
+#else
+#error, "macro __visible already defined"
+#endif
+
 #ifndef KERR
 #define KERR "<0>"
 #endif

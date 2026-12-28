@@ -35,14 +35,14 @@ uchar alfabeto[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 // questi contatori consentono di capire quando il riflettore num. 2 e num. 3 devono girare 
 // (a ogni giro completo del primo, gira il secondo, etc..)
 
-u8 
-    count_rotore1 = 0, 
+u8
+    count_rotore1 = 0,
     count_rotore2 = 0;
 
 
-uchar *rotore1 = (uchar*) "EKMFLGDQVZNTOWYHXUSPAIBRCJ";
-uchar *rotore2 = (uchar*) "AJDKSIRUXBLHWTMCQGZNPYFVOE";
-uchar *rotore3 = (uchar*) "BDFHJLCPRTXVZNYEIWGAKMUSQO";
+uchar rotore1[] = "EKMFLGDQVZNTOWYHXUSPAIBRCJ";
+uchar rotore2[] = "AJDKSIRUXBLHWTMCQGZNPYFVOE";
+uchar rotore3[] = "BDFHJLCPRTXVZNYEIWGAKMUSQO";
 
 uchar riflettore[LENRIFLETTORE][2] = {
     {'A', 'Y'}, {'Y', 'A'},
@@ -125,15 +125,15 @@ O3 ainline const uchar m_riflettore(const uchar c)
 O3 ainline uchar* gira_rotore(uchar *rotore)
 {
     // @*rotore: mantiene l'indirizzo dell'inizio dell'array
-    
+
     uchar *tmp_mem_rotore = rotore;
     char last = tmp_mem_rotore[LENROTORE - 1];
-    
+
     for (size_t i = LENROTORE - 1; i > 0; i--)
         tmp_mem_rotore[i] = tmp_mem_rotore[i - 1];
-    
+
     tmp_mem_rotore[0] = last;
-    return rotore; 
+    return rotore;
 }
 
 
@@ -144,13 +144,13 @@ O3 ainline uchar rotore_reverse(uchar *rotor, uchar c)
             return 'A' + i;
 
     // metti caso che sono sfigato, non si sa mai
-    return c; 
+    return c;
 }
 
 
 O3 ainline void update_stato_rotori()
 {
-    rotore1 = gira_rotore(rotore1);
+    gira_rotore(rotore1);
     count_rotore1++;
 
     if (GIRO_COMPLETO(count_rotore1)) {
@@ -159,14 +159,14 @@ O3 ainline void update_stato_rotori()
         // il secondo rotore
         count_rotore1 = 1;
         count_rotore2++;
-        rotore2 = gira_rotore(rotore2);
-    
+        gira_rotore(rotore2);
+
         if (GIRO_COMPLETO(count_rotore2)) {
             // il secondo rotore ha completato un giro,
             // quindi deve tornare a 1 e gira di 1
             // il terzo rotore
             count_rotore2 = 1;
-            rotore3 = gira_rotore(rotore3);
+            gira_rotore(rotore3);
         }
     }
 }

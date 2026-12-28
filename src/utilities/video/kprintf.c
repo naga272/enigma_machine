@@ -50,7 +50,7 @@ O3 ainline void gestisci_segnaposto(char segnaposto, va_list* args_list, i32* le
         case 's': {
             // caso stampa stringa
             char* str = va_arg(*args_list, char*);
-            
+
             if (!str)
                 str = "(null)";
 

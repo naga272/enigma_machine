@@ -4,6 +4,6 @@
 #include "config.h"
 
 
-u8 arptable();
+u8 arptable(void);
 
 #endif

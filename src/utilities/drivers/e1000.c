@@ -1,5 +1,5 @@
 #include "utilities/net/net.h"
-#include "utilities/net/drivers/e1000.h"
+#include "utilities/drivers/e1000.h"
 #include "utilities/memory/heap/malloc.h"
 #include "utilities/video/kprintf.h"
 #include "utilities/string/string.h"
@@ -19,7 +19,7 @@ MODULE_DESCRIPTION("driver per la gestione e configurazione dei dispositivi inte
 
 O3 ainline u32 e1000_read(e1000_dev_t* e1000, u32 reg)
 {
-    // registri a 32 bit in mmio: volatile, cosi' ogni accesso arriva davvero alla scheda
+    // registri a 32 bit in mmio
     return *(volatile u32*) (e1000->mmio + reg);
 }
 
@@ -156,12 +156,12 @@ O3 ainline void init_rx_buffer_e1000(struct pci_device* nic)
     e1000_write(e1000, E1000_RDBAH, 0);
     e1000_write(e1000, E1000_RDLEN, sizeof(desc->rx_desc));
 
-    // testa sul primo, coda sull'ultimo: la scheda puo' riempire tutti i descrittori tranne uno
     e1000_write(e1000, E1000_RDH, 0);
     e1000_write(e1000, E1000_RDT, E1000_NUM_RX_DESC - 1);
     desc->cur_rx = 0;
 
-    // broadcast (richieste arp), buffer da 2048 (BSIZE = 00), crc tolto. EN lo accende power_on
+    // broadcast (richieste arp), buffer da 2048 (BSIZE = 00), crc tolto.
+    // EN lo accende power_on
     e1000_write(e1000, E1000_RCTL, E1000_RCTL_BAM | E1000_RCTL_SECRC);
 }
 
@@ -174,7 +174,7 @@ O3 ainline void init_tx_buffer_e1000(struct pci_device* nic)
     */
     e1000_dev_t* e1000 = (e1000_dev_t*) nic->priv;
     e1000_desc_t* desc = &e1000->desc;
- 
+
     for (u32 i = 0; i < E1000_NUM_TX_DESC; i++) {
         volatile e1000_tx_desc_t* tx_desc = &desc->tx_desc[i];
         tx_desc->addr = (u32) desc->tx_buffer[i];
@@ -191,7 +191,7 @@ O3 ainline void init_tx_buffer_e1000(struct pci_device* nic)
     e1000_write(e1000, E1000_TDT, 0);
     desc->cur_tx = 0;
 
-    // frame corti allungati a 64 byte, collisioni per il full duplex. EN lo accende power_on
+    // frame corti allungati a 64 byte, collisioni per il full duplex.
     e1000_write(e1000, E1000_TCTL, E1000_TCTL_PSP | E1000_TCTL_CT | E1000_TCTL_COLD);
     e1000_write(e1000, E1000_TIPG, E1000_TIPG_VALUE);
 }
@@ -200,7 +200,7 @@ O3 ainline void init_tx_buffer_e1000(struct pci_device* nic)
 O3 ainline void power_on_e1000(struct pci_device* nic)
 {
     /*
-    * equivalente di CR = 0x0C sull'rtl8139:
+    * equivalente di CR = 0x0C sull'rtl8139
     * SLU e ASDE fanno usare al mac il link del phy interno (manuale 14.3),
     * poi si accendono rx e tx
     */
@@ -223,11 +223,11 @@ O3 ainline i32 send_e1000(struct pci_device* nic, void* data, u32 len)
     if (!e1000 || !data || len == 0 || len > 1514)
         return -1;
 
-    // la scheda usa i descrittori in ordine: cur_tx e' il prossimo
+    // la scheda usa i descrittori in ordine
     u32 i = e1000->desc.cur_tx;
     volatile e1000_tx_desc_t* desc = &e1000->desc.tx_desc[i];
 
-    // DD = 1: la scheda ha finito con il frame che c'era prima in questo descrittore
+    // DD = 1 -> la scheda ha finito con il frame che c'era prima in questo descrittore
     u32 timeout = 1000000;
     while (!(desc->status & E1000_TXD_DD)) {
         if (--timeout == 0)
@@ -263,19 +263,20 @@ O3 ainline i32 recv_e1000(struct pci_device* nic, void* out, u32 max_len)
         u32 i = e1000->desc.cur_rx;
         volatile e1000_rx_desc_t* desc = &e1000->desc.rx_desc[i];
 
-        // DD = 0: la scheda non ha ancora riempito questo descrittore
+        // DD = 0 -> la scheda non ha ancora riempito questo descrittore
         if (!(desc->status & E1000_RXD_DD))
             return 0;
 
         u32 len = desc->length;
 
-        // EOP = 0: frame spezzato su piu' buffer, con 2048 byte non succede. lo scarto
+        // EOP = 0 -> frame spezzato su piu' buffer, con 2048 byte non succede
+        // lo scarto
         u8 ok = (desc->status & E1000_RXD_EOP) && !desc->errors && len <= max_len;
 
         if (ok)
             memcpy(out, e1000->desc.rx_buffer[i], len);
 
-        // il descrittore torna alla scheda: diventa la nuova coda
+        // il descrittore torna alla scheda diventando la nuova coda
         desc->status = 0;
         e1000->desc.cur_rx = (i + 1) % E1000_NUM_RX_DESC;
         e1000_write(e1000, E1000_RDT, i);

@@ -8,7 +8,7 @@
 
 #include "utilities/video/video.h"
 #include "utilities/shell/command.h"
-#include "utilities/time/rtc/rtc.h"
+#include "utilities/drivers/rtc.h"
 
 
 MODULE_LICENSE("GPL-3.0");
@@ -114,33 +114,33 @@ void ainline delay(volatile u32 count)
 }
 
 
-O3 u16 set_char_terminal(uchar c, char colour)
+O3 u16 set_char_terminal(uchar c, char color)
 {
     /*
     *   abbiamo un unsigned int a 16 bit.
-    *   colour va a occupare gli 8 bit piu' significativi,
+    *   color va a occupare gli 8 bit piu' significativi,
     *   c invece va a occupare gli 8 bit meno significativi.
     *   in questo modo posso passare il colore + carattere a 0xb8000 con una sola chiamata
     */
-    return (colour << 8) | c;
+    return (color << 8) | c;
 }
 
 
-O3 void terminal_put_char(i32 x, i32 y, uchar c, char colour)
+O3 void terminal_put_char(i32 x, i32 y, uchar c, char color)
 {
     /*
-    *   Stampa un carattere c di colore colour alla colonna x della riga y del monitor
+    *   Stampa un carattere c di colore color alla colonna x della riga y del monitor
     * Argv:
     *   - x:        colonna schermo
     *   - y:        row schermo
     *   - c:        carattere da stampare
-    *   - colour:   colore del carattere
+    *   - color:   colore del carattere
     */
-    video_mem[(y * VGA_WIDTH) + x] = set_char_terminal(c, colour); 
+    video_mem[(y * VGA_WIDTH) + x] = set_char_terminal(c, color);
 }
 
 
-O3 ainline void vga_update_cursor()
+O3 ainline void vga_update_cursor(void)
 {
     u16 pos = terminal_row * VGA_WIDTH + terminal_col;
     outb(0x3d4, 0x0f);
@@ -162,13 +162,13 @@ O3 void update_cursor_on_x_y_pos(u16 y, u16 x)
 }
 
 
-O3 ainline void go_start_line()
+O3 ainline void go_start_line(void)
 {
     terminal_col = 0;
 }
 
 
-O3 ainline void scroll_up()
+O3 ainline void scroll_up(void)
 {
     // la riga 0 e' dell'orologio: le righe 2..24 salgono di una
     memmove(
@@ -183,7 +183,7 @@ O3 ainline void scroll_up()
 }
 
 
-O3 ainline void write_new_line()
+O3 ainline void write_new_line(void)
 {
     terminal_row++;
     if (terminal_row >= VGA_ROWS) {
@@ -195,17 +195,17 @@ O3 ainline void write_new_line()
 }
 
 
-O3 ainline void write_tab(uchar c, char colour)
+O3 ainline void write_tab(uchar c, char color)
 {
     u8 num_spaces_x_tab = NUM_SPACE_TAB - terminal_col % NUM_SPACE_TAB;
     for (u8 i = 0; i != num_spaces_x_tab; i++)
-        terminal_put_char(terminal_col + i, terminal_row, ' ', colour);            
+        terminal_put_char(terminal_col + i, terminal_row, ' ', color);
 
     terminal_col += num_spaces_x_tab;
 }
 
 
-O3 ainline void do_backspace()
+O3 ainline void do_backspace(uchar color)
 {
     if (idx_buff == 0 && is_ended_setup)
         return;
@@ -223,9 +223,9 @@ O3 ainline void do_backspace()
 }
 
 
-O3 ainline void write_char(uchar c, char colour)
+O3 ainline void write_char(uchar c, char color)
 {
-    terminal_put_char(terminal_col, terminal_row, c, colour);
+    terminal_put_char(terminal_col, terminal_row, c, color);
     terminal_col++;
 
     if (terminal_col == VGA_WIDTH)
@@ -233,7 +233,7 @@ O3 ainline void write_char(uchar c, char colour)
 }
 
 
-O3 void terminal_writechar(uchar c, char colour)
+O3 void terminal_writechar(uchar c, char color)
 {
     /*
     *   A differenza di terminal_put_char non posso decidere in quale colonna / riga mettere un carattere
@@ -242,18 +242,18 @@ O3 void terminal_writechar(uchar c, char colour)
     switch (c) {
         case '\r':
             go_start_line();
-            break;    
+            break;
         case '\n':
             write_new_line();
             break;
         case '\t':
-            write_tab(c, colour);
+            write_tab(c, color);
             break;
         case '\b':
-            do_backspace(colour);
+            do_backspace(color);
             break;
         default:
-            write_char(c, colour);
+            write_char(c, color);
             break;
     }
 
@@ -283,7 +283,7 @@ void print_hex(u32 val)
     uchar hex[11];
     hex[0] = '0';
     hex[1] = 'x';
-    
+
     for (int i = 0; i < 8; i++) {
         u8 nibble = (val >> (28 - i * 4)) & 0xF;
         if (nibble < 10)
@@ -391,16 +391,27 @@ O3 void panic(const uchar* msg, struct regs_t* status_reg)
     print((uchar*) "cs=");
     print_hex(status_reg->cs);
     print((uchar*) "\t");
-    
+
     print((uchar*) "intno=");
     print_hex(status_reg->int_no);
+    print((uchar*) "\n");
+
+    print((uchar*) "err=");
+    print_hex(status_reg->err_code);
+
+    // solo il page fault scrive cr2
+    if (status_reg->int_no == 14) {
+        print((uchar*) "\t");
+        print((uchar*) "cr2=");
+        print_hex(cr2_before_disaster);
+    }
 
     disable_cursor();
 }
 
 
 u8 first_rendering = 1;
-O3 void render_time()
+O3 void render_time(void)
 {
     if (!t.rtc_dirty && !first_rendering)
         return;
@@ -447,11 +458,11 @@ O3 void render_time()
     time_formatted[13] = '0' + (t.ore / 10);
     time_formatted[14] = '0' + (t.ore % 10);
     time_formatted[15] = ':';
-    
+
     time_formatted[16] = '0' + (t.min / 10);
     time_formatted[17] = '0' + (t.min % 10);
     time_formatted[18] = ':';
-    
+
     time_formatted[19] = '0' + (t.sec / 10);
     time_formatted[20] = '0' + (t.sec % 10);
     time_formatted[21] = '\0';
@@ -480,8 +491,8 @@ O3 void terminal_initialize(u8 colore)
     video_mem = (u16*) (0xb8000);
     actual_color_terminal = colore;
 
-    for (u32 y = 0; y < VGA_HEIGHT; y++) 
-        for (u32 x = 0; x < VGA_WIDTH; x++) 
+    for (u32 y = 0; y < VGA_HEIGHT; y++)
+        for (u32 x = 0; x < VGA_WIDTH; x++)
             terminal_put_char(x, y, ' ', colore);
 
     terminal_row = 1;
@@ -493,14 +504,14 @@ O3 void terminal_initialize(u8 colore)
 }
 
 
-void clean_bff_cmd_line()
+O3 void clean_bff_cmd_line(void)
 {
     memset(buffer_line_cmd, 0, idx_buff);
     idx_buff = 0;
 }
 
 
-O3 ainline void start_encryption()
+O3 ainline void start_encryption(void)
 {
     terminal_writechar('\n', actual_color_terminal);
 
@@ -512,14 +523,14 @@ O3 ainline void start_encryption()
 }
 
 
-void display_new_page(page_t* page)
+O3 void display_new_page(page_t* page)
 {
     for (size_t idx = 0; idx < VGA_WIDTH * VGA_HEIGHT; idx++)
         gestisci_char_to_write(page->celle[idx]);
 }
 
 
-O3 ainline void create_new_page()
+O3 ainline void create_new_page(book_t* book_shell)
 {
     // un puntatore in piu' per la nuova pagina
     book_shell->pages = krealloc(
@@ -536,7 +547,7 @@ O3 ainline void create_new_page()
 }
 
 
-O3 ainline void change_page_shell_inc()
+O3 ainline void change_page_shell_inc(void)
 {
     if (book_shell->actual_index + 1 == book_shell->tot_num_page) {
         create_new_page(book_shell);
@@ -546,11 +557,11 @@ O3 ainline void change_page_shell_inc()
 }
 
 
-O3 ainline void change_page_shell_dec()
+O3 ainline void change_page_shell_dec(void)
 {
     if (book_shell->actual_index == 0)
         book_shell->actual_index = book_shell->tot_num_page - 1;
-    else 
+    else
         book_shell->actual_index--;
 
     f_t.change_page_shell_left = 0;
@@ -559,7 +570,7 @@ O3 ainline void change_page_shell_dec()
 }
 
 
-O3 ainline void check_status_kb_flags_t()
+O3 ainline void check_status_kb_flags_t(void)
 {
     if (f_t.change_page_shell_left) {
         change_page_shell_dec();
@@ -574,7 +585,7 @@ O3 ainline void check_status_kb_flags_t()
 }
 
 
-void gestisci_char_to_write(uchar tmp_char_container)
+O3 void gestisci_char_to_write(uchar tmp_char_container)
 {
     check_status_kb_flags_t();
 
@@ -582,7 +593,7 @@ void gestisci_char_to_write(uchar tmp_char_container)
         return;
 
     if (CHAR_BACKSPACE(tmp_char_container)) {
-        do_backspace();
+        do_backspace(tmp_char_container);
         return;
     }
 
@@ -605,7 +616,7 @@ void gestisci_char_to_write(uchar tmp_char_container)
 }
 
 
-void book_init()
+O3 void book_init(void)
 {
     // creazione libro
     book_shell = kcalloc(sizeof(book_t));

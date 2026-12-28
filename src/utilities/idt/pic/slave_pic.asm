@@ -23,7 +23,7 @@ extern int2eh_handler
 extern int2fh_handler
 
 
-int28h:    
+int28h:
     cli
 
     GESTIONE_STACK_INT int28h_handler
@@ -32,17 +32,16 @@ int28h:
     iret
 
 
-int29h:    
+int29h:
     cli
 
     GESTIONE_STACK_INT int29h_handler
 
-    popad
     sti
     iret
 
 
-int2ah:    
+int2ah:
     cli
 
     GESTIONE_STACK_INT int2ah_handler
@@ -51,7 +50,7 @@ int2ah:
     iret
 
 
-int2bh:    
+int2bh:
     cli
 
     GESTIONE_STACK_INT int2bh_handler
@@ -60,7 +59,7 @@ int2bh:
     iret
 
 
-int2ch:    
+int2ch:
     cli
 
     GESTIONE_STACK_INT int2ch_handler
@@ -69,7 +68,7 @@ int2ch:
     iret
 
 
-int2dh:    
+int2dh:
     cli
 
     GESTIONE_STACK_INT int2dh_handler
@@ -78,7 +77,7 @@ int2dh:
     iret
 
 
-int2eh:    
+int2eh:
     cli
 
     GESTIONE_STACK_INT int2eh_handler
@@ -87,10 +86,10 @@ int2eh:
     iret
 
 
-int2fh:    
+int2fh:
     cli
 
-    GESTIONE_STACK_INT int20h_handler
+    GESTIONE_STACK_INT int2fh_handler
 
     sti
     iret

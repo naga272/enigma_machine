@@ -76,7 +76,7 @@ O3 i32 task_init(struct task* task)
 
     // remap di tutti i 4 gb del task
     task->page_directory = paging_new_4gb(
-        PAGING_IS_PRESENT | PAGING_ACCESS_FROM_ALL
+        PAGING_IS_PRESENT | PAGING_IS_WRITEABLE
     );
 
     if (!task->page_directory)

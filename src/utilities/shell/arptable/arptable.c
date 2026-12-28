@@ -7,7 +7,7 @@ MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("comando ARPTABLE");
 
 
-u8 arptable()
+u8 arptable(void)
 {
     karp_view_table();
     kprintf("\n>>> ");

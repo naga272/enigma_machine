@@ -1,6 +1,6 @@
 #include "utilities/net/net.h"
-#include "utilities/net/drivers/rtl8139.h"
-#include "utilities/net/drivers/e1000.h"
+#include "utilities/drivers/rtl8139.h"
+#include "utilities/drivers/e1000.h"
 #include "utilities/conversion/conversion.h"
 #include "utilities/fs/file.h"
 
@@ -28,32 +28,6 @@ MODULE_DESCRIPTION(
 *              e1000.c
 *
 * ogni driver ha il suo send() perche' i nic potrebbero funzionare in modi diversi
-*/
-
-
-/* Steps:
-*
-*   PCI Scan    (fatto: utilities/pci/pci.c)
-*      v
-*   pci_dev_list_t* nics    (fatto: utilities/pci/pci.c)
-*      v
-*     MAC   (fatto: utilities/net/drivers/<driver_dev>.c)
-*      v
-*     reset     (fatto: utilities/net/net.c)
-*      v
-*    RX buffer  (fatto: utilities/net/net.c)
-*      v
-*    Enable RX/TX   (fatto: utilities/net/net.c)
-*      v
-*   Ethernet frame send/receive (fatto: utilities/net/ethernet/ethernet.c)
-*      v
-*     ARP   (fatto: utilities/net/ethernet/arp/arp.c)
-*      v
-*     IP
-*      v
-*    UDP/TCP
-*      v
-*     (:D)
 */
 
 extern i32 kprintf(const char* fmt, ...);

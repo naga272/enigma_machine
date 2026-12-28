@@ -6,7 +6,7 @@ MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("comando CLS");
 
 
-u8 cls()
+u8 cls(void)
 {
     terminal_initialize(actual_color_terminal);
     print((uchar*) ">>> ");

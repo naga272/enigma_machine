@@ -13,7 +13,7 @@ MODULE_AUTHOR("naga272");
 MODULE_DESCRIPTION("comando QUIT");
 
 
-u8 power_off()
+u8 power_off(void)
 {
 #ifdef OS_X_QEMU
     /* 
@@ -27,6 +27,10 @@ u8 power_off()
 #ifdef OS_X_XBOCHS
     // :D
     outw(0xB004, 0x2000);
+#endif
+
+#ifdef OS_X_VBOX
+    outw(0x4004, 0x3400);
 #endif
 
 #ifdef OS_X_X86

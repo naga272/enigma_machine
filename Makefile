@@ -1,31 +1,34 @@
 # ./build/book/book.o
 # un .o per ogni comando della shell (src/utilities/shell/<nome>/<nome>.c)
-SHELL_COMMANDS = ./build/shell/reboot/reboot.o ./build/shell/quit/quit.o ./build/shell/cls/cls.o ./build/shell/ifconfig/ifconfig.o ./build/shell/gpuinfo/gpuinfo.o ./build/shell/reload_time/reload_time.o ./build/shell/arptable/arptable.o ./build/shell/ping/ping.o
+SHELL_COMMANDS = ./build/shell/reboot/reboot.o ./build/shell/quit/quit.o ./build/shell/cls/cls.o ./build/shell/ifconfig/ifconfig.o ./build/shell/gpuinfo/gpuinfo.o ./build/shell/audioinfo/audioinfo.o ./build/shell/beep/beep.o ./build/shell/reload_time/reload_time.o ./build/shell/arptable/arptable.o ./build/shell/ping/ping.o
 
 UTILITIES = ./build/stdlib/stdlib.o ./build/string/string.o ./build/shell/command.o $(SHELL_COMMANDS) ./build/video/video.o ./build/video/kprintf.o ./build/atomic/atomic.o ./build/conversion/conversion.o ./build/patricia_tree/patricia_tree.o ./build/dict/dict.o
 
 SETUP = ./build/setup/setup.o
 
 MASTER_IDT = ./build/idt/body_int/master/pit.o ./build/idt/body_int/master/input_keyboard.o
-TIME = ./build/time/rtc/rtc.o ./build/time/tsc/tsc.o ./build/time/timer.o
+TIME = ./build/drivers/rtc.o ./build/time/tsc/tsc.o ./build/time/timer.o
 
 SYSCALL = ./build/idt/body_int/syscalls/syscall.o ./build/test_int80h.asm.o ./build/idt/body_int/syscalls/write/write.o ./build/idt/body_int/syscalls/reboot/reboot.o
 IDT = ./build/idt/idt.asm.o ./build/idt/idt.o $(MASTER_IDT) $(SLAVE_IDT) $(SYSCALL)
 
 HEAP = ./build/memory/kheap_creation.o ./build/memory/heap_creation.o ./build/memory/malloc.o
 
-PAGING = ./build/memory/paging.o ./build/memory/paging.asm.o
+PAGING = ./build/memory/paging.o ./build/memory/paging.asm.o ./build/memory/kpaging.o
 
-NET_DRIVERS = ./build/net/drivers/rtl8139.o ./build/net/drivers/e1000.o
+NET_DRIVERS = ./build/drivers/rtl8139.o ./build/drivers/e1000.o
 LINK_LAYER = ./build/net/ethernet/ethernet.o ./build/net/ethernet/arp/arp.o
-INTERNET_LAYER = ./build/net/internet/internet.o ./build/net/internet/icmp/icmp.o 
+INTERNET_LAYER = ./build/net/internet/internet.o ./build/net/internet/icmp/icmp.o
 
 NET = $(NET_DRIVERS) ./build/net/net.o $(LINK_LAYER) $(INTERNET_LAYER)
 
-GPU_DRIVERS = ./build/video/drivers/virtio_gpu/virtio_gpu.o ./build/video/drivers/bochs_vbe/bochs_vbe.o
-GPU = ./build/video/drivers/gpu.o $(GPU_DRIVERS)
+GPU_DRIVERS = ./build/drivers/virtio_gpu.o ./build/drivers/bochs_vbe.o
+GPU = ./build/video/gpu.o $(GPU_DRIVERS)
 
-PCI = ./build/pci/pci.o $(NET) $(GPU)
+MULTIMEDIA_DRIVERS = ./build/drivers/ac97.o
+MULTIMEDIA = ./build/audio/audio.o $(MULTIMEDIA_DRIVERS)
+
+PCI = ./build/pci/pci.o $(NET) $(GPU) $(MULTIMEDIA)
 
 DISK = ./build/fs/pparser.o ./build/disk/disk.o ./build/disk/streamer.o ./build/fs/file.o $(FAT16)
 FAT16 = ./build/fs/fat/fat16.o
@@ -150,6 +153,10 @@ iso: ./bin/os.bin
 	nasm -f elf -g ./src/utilities/memory/paging/paging.asm -o ./build/memory/paging.asm.o
 
 
+./build/memory/kpaging.o: ./src/utilities/memory/paging/kpaging.c
+	i686-elf-gcc $(INCLUDES) -I./src/stdlib $(FLAGS) -std=gnu99 -c ./src/utilities/memory/paging/kpaging.c -o ./build/memory/kpaging.o
+
+
 # ==== DEFINIZIONE LIBRERIE STANDARD ====
 
 ./build/conversion/conversion.o: ./src/utilities/conversion/conversion.c
@@ -201,6 +208,14 @@ iso: ./bin/os.bin
 	mkdir -p ./build/shell/gpuinfo
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/gpuinfo/gpuinfo.c -o ./build/shell/gpuinfo/gpuinfo.o
 
+./build/shell/audioinfo/audioinfo.o: 
+	mkdir -p ./build/shell/audioinfo
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/audioinfo/audioinfo.c -o ./build/shell/audioinfo/audioinfo.o
+
+./build/shell/beep/beep.o: ./src/utilities/shell/beep/beep.c
+	mkdir -p ./build/shell/beep
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/shell/beep/beep.c -o ./build/shell/beep/beep.o
+
 
 ./build/time/timer.o: ./src/utilities/time/timer.c
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/time/timer.c -o ./build/time/timer.o
@@ -242,15 +257,15 @@ iso: ./bin/os.bin
 	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/time/tsc/tsc.c -o ./build/time/tsc/tsc.o
 
 
-./build/time/rtc/rtc.o: ./src/utilities/time/rtc/rtc.c
-	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/time/rtc/rtc.c -o ./build/time/rtc/rtc.o
+./build/drivers/rtc.o: ./src/utilities/drivers/rtc.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/drivers/rtc.c -o ./build/drivers/rtc.o
 
 
 ./build/idt/idt.asm.o: ./src/utilities/idt/idt.asm
 	nasm -f elf -g ./src/utilities/idt/idt.asm -o ./build/idt/idt.asm.o
 
 
-./build/idt/idt.o: ./src/utilities/idt/idt.c 
+./build/idt/idt.o: ./src/utilities/idt/idt.c
 	i686-elf-gcc $(INCLUDES) -I./src/stdlib $(FLAGS) -std=gnu99 -c ./src/utilities/idt/idt.c -o ./build/idt/idt.o
 
 ####
@@ -290,25 +305,35 @@ iso: ./bin/os.bin
 
 
 # ==== NET DRIVER ====
-./build/net/drivers/rtl8139.o: ./src/utilities/net/drivers/rtl8139.c
-	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/net/drivers/rtl8139.c -o ./build/net/drivers/rtl8139.o
+./build/drivers/rtl8139.o: ./src/utilities/drivers/rtl8139.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/drivers/rtl8139.c -o ./build/drivers/rtl8139.o
 
 
-./build/net/drivers/e1000.o: ./src/utilities/net/drivers/e1000.c
-	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/net/drivers/e1000.c -o ./build/net/drivers/e1000.o
+./build/drivers/e1000.o: ./src/utilities/drivers/e1000.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/drivers/e1000.c -o ./build/drivers/e1000.o
 
 # ==== GPU ====
-./build/video/drivers/gpu.o: ./src/utilities/video/drivers/gpu.c
-	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/drivers/gpu.c -o ./build/video/drivers/gpu.o
+./build/video/gpu.o: ./src/utilities/video/gpu.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/gpu.c -o ./build/video/gpu.o
 
 
 # ==== GPU DRIVER ====
 
-./build/video/drivers/virtio_gpu/virtio_gpu.o: ./src/utilities/video/drivers/virtio_gpu/virtio_gpu.c
-	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/drivers/virtio_gpu/virtio_gpu.c -o ./build/video/drivers/virtio_gpu/virtio_gpu.o
+./build/drivers/virtio_gpu.o: ./src/utilities/drivers/virtio_gpu.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/drivers/virtio_gpu.c -o ./build/drivers/virtio_gpu.o
 
-./build/video/drivers/bochs_vbe/bochs_vbe.o: ./src/utilities/video/drivers/bochs_vbe/bochs_vbe.c
-	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/video/drivers/bochs_vbe/bochs_vbe.c -o ./build/video/drivers/bochs_vbe/bochs_vbe.o
+./build/drivers/bochs_vbe.o: ./src/utilities/drivers/bochs_vbe.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/drivers/bochs_vbe.c -o ./build/drivers/bochs_vbe.o
+
+
+# ==== MULTIMEDIA DRIVERS ====
+
+./build/drivers/ac97.o: ./src/utilities/drivers/ac97.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/drivers/ac97.c -o ./build/drivers/ac97.o
+
+
+./build/audio/audio.o: ./src/utilities/audio/audio.c
+	i686-elf-gcc $(INCLUDES) -I./src/video $(FLAGS) -std=gnu99 -c ./src/utilities/audio/audio.c -o ./build/audio/audio.o
 
 
 # ==== Markov ====
@@ -333,10 +358,16 @@ link_tap0:
 	sudo ip tuntap add dev tap0 mode tap user $USER
 	sudo ip link set tap0 up
 
+
+AUDIO ?= wav,path=audio.wav
+
+
 run:
 	sudo qemu-system-x86_64 \
 		-monitor unix:/tmp/qemu-mon.sock,server,nowait \
 		-hda ./bin/os.bin \
+		-audiodev $(AUDIO),id=snd0 \
+		-device AC97,audiodev=snd0 \
 		-rtc base=localtime \
 		-netdev user,id=n1 \
 		-netdev user,id=n2,net=10.0.3.0/24 \
@@ -346,6 +377,7 @@ run:
 		-object filter-dump,id=f2,netdev=n2,file=e1000.pcap \
 		-vga std \
 		-d guest_errors,unimp
+
 
 wireshark:
 	"/mnt/c/Program Files/Wireshark/Wireshark.exe" "$$(wslpath -w $(CURDIR)/rtl8139.pcap)" &

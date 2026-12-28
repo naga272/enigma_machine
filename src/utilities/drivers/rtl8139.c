@@ -1,5 +1,5 @@
 #include "utilities/net/net.h"
-#include "utilities/net/drivers/rtl8139.h"
+#include "utilities/drivers/rtl8139.h"
 #include "utilities/memory/heap/malloc.h"
 #include "utilities/video/kprintf.h"
 #include "utilities/string/string.h"
